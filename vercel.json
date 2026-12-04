@@ -1,0 +1,19 @@
+{
+  "functions": {
+    "api/login.js": "api/login.js",
+    "api/logout.js": "api/logout.js",
+    "api/me.js": "api/me.js",
+    "api/config.js": "api/config.js",
+    "api/rsvps.js": "api/rsvps.js",
+    "api/guests.js": "api/guests.js",
+    "api/upload.js": "api/upload.js",
+    "api/client.js": "api/client.js"
+  },
+  "rewrites": [
+    { "source": "/", "destination": "/index.html" },
+    { "source": "/(.*)", "destination": "/$1" }
+  ],
+  "headers": [
+    { "source": "/(.*)", "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }] }
+  ]
+}

@@ -134,6 +134,283 @@
     }).join("");
   }
 
+  function formatAccountNumber(value) {
+    return String(value || "")
+      .replace(/\s+/g, "")
+      .replace(/(.{4})/g, "$1 ")
+      .trim();
+  }
+
+  function renderGift() {
+    var container = $("#gift-cards");
+    if (!container || !cfg.gift || !cfg.gift.accounts) return;
+
+    var copyLabel = cfg.gift.copyLabel || "Salin";
+
+    container.innerHTML = cfg.gift.accounts.map(function (account, index) {
+      var number = String(account.number || "").replace(/\s+/g, "");
+      return (
+        '<article class="gift-card" data-reveal style="--reveal-delay: ' + index * 90 + 'ms">' +
+          '<div class="gift-card__top">' +
+            '<span class="gift-card__chip" aria-hidden="true"></span>' +
+            '<span class="gift-card__bank">' + escapeHTML(account.bank) + "</span>" +
+          "</div>" +
+          '<div class="gift-card__body">' +
+            '<p class="gift-card__label">Nomor Rekening</p>' +
+            '<p class="gift-card__number">' + escapeHTML(formatAccountNumber(number)) + "</p>" +
+          "</div>" +
+          '<div class="gift-card__bottom">' +
+            '<div class="gift-card__owner">' +
+              '<p class="gift-card__label">Atas Nama</p>' +
+              '<p class="gift-card__holder">' + escapeHTML(account.holder) + "</p>" +
+            "</div>" +
+            '<button class="gift-card__copy" type="button" data-copy-number="' + escapeHTML(number) + '">' +
+              icon("copy") +
+              "<span>" + escapeHTML(copyLabel) + "</span>" +
+            "</button>" +
+          "</div>" +
+        "</article>"
+      );
+    }).join("");
+  }
+
+  function initGiftCopy() {
+    var status = $("#gift-copy-status");
+    if (!status) return;
+
+    function fallbackCopy(text) {
+      var field = document.createElement("textarea");
+      field.value = text;
+      field.setAttribute("readonly", "");
+      field.style.position = "fixed";
+      field.style.top = "-9999px";
+      document.body.appendChild(field);
+      field.select();
+      var ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (error) {
+        ok = false;
+      }
+      document.body.removeChild(field);
+      return ok;
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).then(
+          function () {
+            return true;
+          },
+          function () {
+            return fallbackCopy(text);
+          }
+        );
+      }
+      return Promise.resolve(fallbackCopy(text));
+    }
+
+    var defaultLabel = (cfg.gift && cfg.gift.copyLabel) || "Salin";
+    var copiedLabel = (cfg.gift && cfg.gift.copiedLabel) || "Tersalin!";
+
+    document.addEventListener("click", function (event) {
+      var button = event.target.closest ? event.target.closest("[data-copy-number]") : null;
+      if (!button) return;
+
+      var number = button.getAttribute("data-copy-number") || "";
+      var label = button.querySelector("span");
+      if (!number) return;
+
+      copyText(number).then(function (ok) {
+        if (!ok) {
+          status.textContent = "Nomor rekening tidak dapat disalin otomatis. Mohon salin manual: " + number;
+          return;
+        }
+
+        button.classList.add("is-copied");
+        if (label) label.textContent = copiedLabel;
+        status.textContent = "Nomor rekening " + number + " berhasil disalin.";
+
+        window.setTimeout(function () {
+          button.classList.remove("is-copied");
+          if (label) label.textContent = defaultLabel;
+        }, 2000);
+      });
+    });
+  }
+
+  var commentsPage = 1;
+
+  function getStoredReplies() {
+    try {
+      var key = cfg.rsvp.storageKey || "wedding-rsvp";
+      var raw = window.localStorage.getItem(key);
+      var parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function formatCommentDate(value) {
+    var date = value ? new Date(value) : null;
+    if (!date || Number.isNaN(date.getTime())) return "";
+    try {
+      return new Intl.DateTimeFormat("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      }).format(date);
+    } catch (error) {
+      return date.toLocaleDateString();
+    }
+  }
+
+  function initialsFromName(name) {
+    var parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return "\u2764";
+    var first = parts[0].charAt(0);
+    var last = parts.length > 1 ? parts[parts.length - 1].charAt(0) : "";
+    return (first + last).toUpperCase();
+  }
+
+  function commentCard(item) {
+    var attendanceOn = (cfg.wishes && cfg.wishes.attendanceOn) || "Hadir";
+    var attendanceOff = (cfg.wishes && cfg.wishes.attendanceOff) || "Doa dari jauh";
+    var isDeclined = item.attendance === "declined";
+    var dateLabel = formatCommentDate(item.submittedAt);
+
+    return (
+      '<article class="wish">' +
+        '<div class="wish__head">' +
+          '<span class="wish__avatar" aria-hidden="true">' + escapeHTML(initialsFromName(item.name)) + "</span>" +
+          '<div class="wish__meta">' +
+            '<p class="wish__name">' + escapeHTML(item.name || "Tamu Undangan") + "</p>" +
+            (dateLabel ? '<p class="wish__date">' + escapeHTML(dateLabel) + "</p>" : "") +
+          "</div>" +
+        "</div>" +
+        '<p class="wish__message">' + escapeHTML(item.message) + "</p>" +
+        '<span class="wish__tag' + (isDeclined ? " wish__tag--off" : "") + '">' +
+          escapeHTML(isDeclined ? attendanceOff : attendanceOn) +
+        "</span>" +
+      "</article>"
+    );
+  }
+
+  function renderCommentPagination(totalPages) {
+    var nav = $("#wishes-pagination");
+    if (!nav) return;
+
+    if (totalPages <= 1) {
+      nav.hidden = true;
+      nav.innerHTML = "";
+      return;
+    }
+
+    nav.hidden = false;
+    var buttons = [];
+
+    buttons.push(
+      '<button class="wishes__page wishes__page--nav wishes__page--prev" type="button" data-comment-page="' +
+        (commentsPage - 1) + '" aria-label="Halaman sebelumnya"' + (commentsPage === 1 ? " disabled" : "") + ">" +
+        icon("arrow") +
+        "<span>Sebelumnya</span>" +
+      "</button>"
+    );
+
+    for (var page = 1; page <= totalPages; page += 1) {
+      buttons.push(
+        '<button class="wishes__page" type="button" data-comment-page="' + page + '"' +
+          (page === commentsPage ? ' aria-current="page"' : "") +
+          ' aria-label="Halaman ' + page + '">' + page + "</button>"
+      );
+    }
+
+    buttons.push(
+      '<button class="wishes__page wishes__page--nav" type="button" data-comment-page="' +
+        (commentsPage + 1) + '" aria-label="Halaman berikutnya"' + (commentsPage === totalPages ? " disabled" : "") + ">" +
+        "<span>Berikutnya</span>" +
+        icon("arrow") +
+      "</button>"
+    );
+
+    nav.innerHTML = buttons.join("");
+  }
+
+  var commentsCache = null;
+
+  function renderCommentItems(items) {
+    var list = $("#wishes-list");
+    var empty = $("#wishes-empty");
+    if (!list) return;
+
+    commentsCache = items;
+    var perPage = (cfg.wishes && cfg.wishes.perPage) || 10;
+    var visible = items.filter(function (item) {
+      return item && typeof item.message === "string" && item.message.trim();
+    }).sort(function (a, b) {
+      return new Date(b.submittedAt || 0).getTime() - new Date(a.submittedAt || 0).getTime();
+    });
+
+    if (!visible.length) {
+      list.innerHTML = "";
+      list.hidden = true;
+      if (empty) empty.hidden = false;
+      renderCommentPagination(0);
+      return;
+    }
+
+    list.hidden = false;
+    if (empty) empty.hidden = true;
+
+    var totalPages = Math.max(1, Math.ceil(visible.length / perPage));
+    if (commentsPage > totalPages) commentsPage = totalPages;
+    if (commentsPage < 1) commentsPage = 1;
+
+    var start = (commentsPage - 1) * perPage;
+    list.innerHTML = visible.slice(start, start + perPage).map(commentCard).join("");
+    renderCommentPagination(totalPages);
+  }
+
+  function renderComments() {
+    var api = cfg.rsvp && cfg.rsvp.api;
+
+    if (api && typeof window.fetch === "function") {
+      window.fetch(api, { headers: { Accept: "application/json" } })
+        .then(function (response) {
+          if (!response.ok) throw new Error("Permintaan gagal dengan status " + response.status);
+          return response.json();
+        })
+        .then(function (list) {
+          renderCommentItems(Array.isArray(list) ? list : getStoredReplies());
+        })
+        .catch(function () {
+          renderCommentItems(getStoredReplies());
+        });
+      return;
+    }
+
+    renderCommentItems(getStoredReplies());
+  }
+
+  function initComments() {
+    var nav = $("#wishes-pagination");
+    if (nav) {
+      nav.addEventListener("click", function (event) {
+        var button = event.target.closest ? event.target.closest("[data-comment-page]") : null;
+        if (!button || button.disabled) return;
+        var page = Number(button.getAttribute("data-comment-page"));
+        if (!page || page === commentsPage) return;
+        commentsPage = page;
+        if (commentsCache) renderCommentItems(commentsCache);
+        else renderComments();
+        var section = $("#wishes");
+        if (section) section.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+    renderComments();
+  }
+
   function initCountdown() {
     var target = new Date(cfg.wedding.isoDate).getTime();
     if (Number.isNaN(target)) return;
@@ -438,24 +715,6 @@
       input.setAttribute("aria-describedby", "error-attendance");
     });
 
-    var demoMode = !cfg.rsvp.endpoint;
-
-    $$("[data-demo-note]").forEach(function (element) {
-      element.hidden = !demoMode;
-      if (!demoMode) return;
-      if (element.classList.contains("demo-badge")) {
-        element.textContent = cfg.rsvp.shortDemo;
-      } else if (element.classList.contains("form__disclaimer")) {
-        element.textContent = cfg.rsvp.demoNote;
-      }
-    });
-
-    var shortDemo = $("[data-rsvp-mode]");
-    if (shortDemo) {
-      shortDemo.hidden = !demoMode;
-      shortDemo.textContent = cfg.rsvp.shortDemo;
-    }
-
     form.addEventListener("submit", handleRSVPSubmit);
     ["input", "change"].forEach(function (eventName) {
       form.addEventListener(eventName, function (event) {
@@ -501,28 +760,17 @@
   function validateRSVP() {
     var errors = {};
     var nameInput = $("#rsvp-name");
-    var phoneInput = $("#rsvp-phone");
     var messageInput = $("#rsvp-message");
-    var dietaryInput = $("#rsvp-dietary");
 
     var name = nameInput ? nameInput.value.trim() : "";
-    var phone = phoneInput ? phoneInput.value.trim() : "";
     var attendance = getAttendance();
     var guests = guestSelect ? Number(guestSelect.value) : 0;
     var message = messageInput ? messageInput.value.trim() : "";
-    var dietary = dietaryInput ? dietaryInput.value.trim() : "";
 
     if (name.length < 2) {
       errors.name = "Mohon isi nama lengkap Anda.";
     } else if (name.length > 80) {
       errors.name = "Mohon jaga nama Anda di bawah 80 karakter.";
-    }
-
-    var digits = phone.replace(/\D/g, "");
-    if (!phone) {
-      errors.phone = "Mohon tambahkan nomor WhatsApp agar kami dapat menghubungi Anda.";
-    } else if (digits.length < 8 || digits.length > 15) {
-      errors.phone = "Mohon masukkan nomor WhatsApp yang valid (8 hingga 15 digit).";
     }
 
     if (!attendance) {
@@ -537,25 +785,19 @@
       errors.message = "Mohon jaga pesan Anda di bawah 600 karakter.";
     }
 
-    if (dietary.length > 240) {
-      errors.dietary = "Mohon jaga keterangan ini di bawah 240 karakter.";
-    }
-
     return {
       errors: errors,
       data: {
         name: name,
-        phone: phone,
         attendance: attendance,
         guests: attendance === "accepted" ? guests : 0,
-        message: message,
-        dietary: dietary
+        message: message
       }
     };
   }
 
   function focusFirstError(errors) {
-    var order = ["name", "phone", "attendance", "guests", "message", "dietary"];
+    var order = ["name", "attendance", "guests", "message"];
     var firstError = order.filter(function (key) {
       return Boolean(errors[key]);
     })[0];
@@ -575,21 +817,20 @@
     if (label) label.textContent = loading ? "Mengirim..." : "Kirim RSVP";
   }
 
-  function saveDemoReply(payload) {
+  function saveReply(payload) {
     try {
       var key = cfg.rsvp.storageKey || "wedding-rsvp";
       var existing = JSON.parse(window.localStorage.getItem(key) || "[]");
       existing.push(payload);
       window.localStorage.setItem(key, JSON.stringify(existing));
     } catch (error) {
-      if (window.console) window.console.warn("Balasan demo tidak dapat disimpan secara lokal.", error);
+      if (window.console) window.console.warn("Balasan tidak dapat disimpan secara lokal.", error);
     }
   }
 
-  function showSuccess(data, demoMode) {
+  function showSuccess(data) {
     var nameTarget = $("[data-success-name]");
     var messageTarget = $("[data-success-message]");
-    var demoNote = $("[data-success-demo]");
 
     var firstName = data.name.split(/\s+/)[0] || "sahabat";
     if (nameTarget) nameTarget.textContent = firstName;
@@ -597,10 +838,6 @@
       messageTarget.textContent = data.attendance === "declined"
         ? cfg.rsvp.declinedMessage
         : cfg.rsvp.acceptedMessage;
-    }
-    if (demoNote) {
-      demoNote.hidden = !demoMode;
-      demoNote.textContent = demoMode ? cfg.rsvp.demoNote : "";
     }
 
     if (formView) formView.hidden = true;
@@ -627,7 +864,7 @@
     var dialog = $("#rsvp-modal .modal__dialog");
     if (dialog) {
       dialog.setAttribute("aria-labelledby", "rsvp-modal-title");
-      dialog.setAttribute("aria-describedby", "rsvp-modal-desc");
+      dialog.removeAttribute("aria-describedby");
     }
     if (statusElement) {
       statusElement.textContent = "";
@@ -641,7 +878,7 @@
     if (!form) return;
 
     var result = validateRSVP();
-    ["name", "phone", "attendance", "guests", "message", "dietary"].forEach(function (key) {
+    ["name", "attendance", "guests", "message"].forEach(function (key) {
       setFieldError(key, result.errors[key] || "");
     });
 
@@ -662,14 +899,14 @@
 
     var payload = {
       name: result.data.name,
-      phone: result.data.phone,
       attendance: result.data.attendance,
       guests: result.data.guests,
       message: result.data.message,
-      dietary: result.data.dietary,
       wedding: cfg.couple.bride + " & " + cfg.couple.groom,
       submittedAt: new Date().toISOString()
     };
+
+    var useServerApi = Boolean(cfg.rsvp.api);
 
     try {
       if (cfg.rsvp.endpoint) {
@@ -679,12 +916,13 @@
           body: JSON.stringify(payload)
         });
         if (!response.ok) throw new Error("Permintaan gagal dengan status " + response.status);
-        showSuccess(payload, false);
       } else {
         await delay(650);
-        saveDemoReply(payload);
-        showSuccess(payload, true);
       }
+      if (!useServerApi) saveReply(payload);
+      commentsPage = 1;
+      renderComments();
+      showSuccess(payload);
     } catch (error) {
       if (window.console) window.console.error(error);
       if (statusElement) {
@@ -988,12 +1226,15 @@
   renderTimeline();
   renderStoryMoments();
   renderPrewedding();
+  renderGift();
   initCountdown();
   initHeader();
   initNavigation();
   initActiveNavigation();
   initRSVP();
   initModals();
+  initGiftCopy();
+  initComments();
   initMusic();
   initReveal();
 })();

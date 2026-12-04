@@ -1,0 +1,996 @@
+"use strict";
+
+(function () {
+  const $ = function (selector, scope) {
+    return (scope || document).querySelector(selector);
+  };
+  const $$ = function (selector, scope) {
+    return Array.prototype.slice.call((scope || document).querySelectorAll(selector));
+  };
+
+  const PAGE_TITLES = {
+    couple: "Mempelai",
+    date: "Tanggal & Lokasi",
+    photos: "Foto",
+    story: "Kisah Kami",
+    gift: "Wedding Gift",
+    rsvp: "Kolom RSVP",
+    guests: "Tamu Undangan",
+    client: "Kelola Client"
+  };
+
+  const state = {
+    page: "couple",
+    user: null,
+    client: null,
+    config: null,
+    album: [],
+    giftAccounts: [],
+    rsvps: [],
+    guests: []
+  };
+
+  function api(url, options = {}) {
+    // Vercel akan merouter /api/... ke fungsi di folder api/
+    return fetch(`/api${url}`, {
+      method: options.method || 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers || {})
+      },
+      body: options.body ? JSON.stringify(opts.body) : undefined,
+    }).then(async (resp) => {
+      const data = await resp.json();
+      if (!resp.ok) {
+        const err = new Error((data && data.error) || 'Permintaan gagal');
+        err.status = resp.status;
+        throw err;
+      }
+      return data;
+    });
+  }
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+
+  let statusTimer = null;
+  function setStatus(message, type) {
+    const el = $("#save-status");
+    if (!el) return;
+    el.textContent = message || "";
+    el.className = "status" + (type ? " is-" + type : "");
+    if (statusTimer) clearTimeout(statusTimer);
+    if (message && type !== "loading") {
+      statusTimer = setTimeout(function () {
+        el.textContent = "";
+        el.className = "status";
+      }, 3500);
+    }
+  }
+
+  function val(id) {
+    const el = document.getElementById(id);
+    return el ? el.value.trim() : "";
+  }
+
+  function setVal(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.value = value == null ? "" : value;
+  }
+
+  function pad(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function parseDate(value) {
+    const date = new Date(value);
+    return isNaN(date.getTime()) ? null : date;
+  }
+
+  function toDateTimeLocal(value) {
+    const date = parseDate(value);
+    if (!date) return "";
+    return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
+      "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
+  }
+
+  function deriveDate(value) {
+    const date = parseDate(value);
+    if (!date) return null;
+    return {
+      isoDate: date.toISOString(),
+      dateShort: new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(date),
+      dateDisplay: pad(date.getDate()) + " · " + pad(date.getMonth() + 1) + " · " + date.getFullYear(),
+      dateLong: new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(date)
+    };
+  }
+
+  function formatDateTime(value) {
+    const date = parseDate(value);
+    if (!date) return value || "";
+    return new Intl.DateTimeFormat("id-ID", {
+      day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
+    }).format(date);
+  }
+
+  function initial(name) {
+    const text = String(name || "").trim();
+    return text ? text.charAt(0).toUpperCase() : "";
+  }
+
+  function showPage(page) {
+    if (!PAGE_TITLES[page]) page = "couple";
+    state.page = page;
+    const isDev = state.user && state.user.role === "developer";
+
+    $$(".nav-item").forEach(function (btn) {
+      const devOnly = btn.dataset.developerOnly;
+      if (devOnly && !isDev) {
+        btn.hidden = true;
+      } else {
+        btn.hidden = false;
+        btn.classList.toggle("is-active", btn.dataset.page === page);
+      }
+    });
+    $$(".panel").forEach(function (panel) {
+      panel.hidden = panel.dataset.panel !== page;
+    });
+    $("#page-title").textContent = PAGE_TITLES[page];
+    const saveBtn = $("#save-config");
+    saveBtn.hidden = !isDev || page === "rsvp" || page === "guests";
+
+    if (page === "rsvp") loadRsvps();
+    if (page === "guests") loadGuests();
+    if (page === "client" && isDev) loadClient();
+  }
+
+  function updateDateHint() {
+    const hint = $("#date-hint");
+    if (!hint) return;
+    const derived = deriveDate(val("wedding-datetime"));
+    hint.textContent = derived ? derived.dateLong + " · " + derived.dateDisplay : "";
+  }
+
+  function populateConfig() {
+    const c = state.config || {};
+    const couple = c.couple || {};
+    const introPhotos = (c.introduction && c.introduction.photos) || {};
+    const wedding = c.wedding || {};
+    const hero = c.hero || {};
+    const story = c.story || {};
+    const storyImages = story.images || {};
+    const gift = c.gift || {};
+
+    setVal("bride-name", couple.bride);
+    setVal("bride-parents", couple.brideParents);
+    setVal("bride-birth", couple.brideBirthplace);
+    setVal("bride-photo-url", introPhotos.bride);
+    setVal("bride-photo-alt", introPhotos.brideAlt);
+    setVal("groom-name", couple.groom);
+    setVal("groom-parents", couple.groomParents);
+    setVal("groom-birth", couple.groomBirthplace);
+    setVal("groom-photo-url", introPhotos.groom);
+    setVal("groom-photo-alt", introPhotos.groomAlt);
+
+    setVal("wedding-datetime", toDateTimeLocal(wedding.isoDate));
+    setVal("venue-name", wedding.venueName);
+    setVal("venue-city", wedding.venueCity);
+    setVal("venue-address", wedding.venueAddress);
+    setVal("venue-map", wedding.mapUrl);
+    updateDateHint();
+
+    setVal("hero-photo-url", hero.photo);
+    setVal("hero-photo-alt", hero.photoAlt);
+    setVal("story-main-url", storyImages.main);
+    setVal("story-main-alt", storyImages.mainAlt);
+    setVal("story-detail-url", storyImages.detail);
+    setVal("story-detail-alt", storyImages.detailAlt);
+
+    setVal("story-eyebrow", story.eyebrow);
+    setVal("story-title", story.title);
+    const paragraphs = Array.isArray(story.paragraphs) ? story.paragraphs : [];
+    setVal("story-paragraph-0", paragraphs[0]);
+    setVal("story-paragraph-1", paragraphs[1]);
+
+    setVal("gift-eyebrow", gift.eyebrow);
+    setVal("gift-title", gift.title);
+    setVal("gift-message", gift.message);
+
+    state.album = JSON.parse(JSON.stringify((c.prewedding && c.prewedding.photos) || []));
+    state.giftAccounts = JSON.parse(JSON.stringify(gift.accounts || []));
+
+    renderAlbum();
+    renderMoments();
+    renderGiftAccounts();
+    updatePreviews();
+    updateDateHint();
+  }
+
+  function updatePreviews() {
+    $$("[data-preview]").forEach(function (input) {
+      if (input.type === "file") return;
+      const img = document.getElementById(input.dataset.preview);
+      if (img) img.src = input.value;
+    });
+  }
+
+  function renderAlbum() {
+    const wrap = $("#album-list");
+    if (!wrap) return;
+    if (!state.album.length) {
+      wrap.innerHTML = '<p class="empty">Belum ada foto album. Tambahkan foto pertama Anda.</p>';
+      return;
+    }
+    wrap.innerHTML = state.album.map(function (photo, index) {
+      const p = photo || {};
+      return '<article class="album-item" data-index="' + index + '">' +
+        '<div class="album-item__head">' +
+        '<span>Foto ' + (index + 1) + '</span>' +
+        '<button type="button" class="btn btn--danger btn--sm" data-album-remove="' + index + '">Hapus</button>' +
+        '</div>' +
+        '<div class="image-field">' +
+        '<div class="image-field__preview"><img id="album-preview-' + index + '" src="' + esc(p.src) + '" alt=""></div>' +
+        '<label class="file-btn">Unggah foto' +
+        '<input type="file" accept="image/*" data-album-upload="' + index + '" style="display:block"></label>' +
+        '</div>' +
+        '</article>';
+    }).join("");
+  }
+
+  function renderMoments() {
+    const wrap = $("#moments-editor");
+    if (!wrap) return;
+    const moments = (state.config && state.config.story && state.config.story.moments) || [];
+    wrap.innerHTML = [0, 1, 2].map(function (index) {
+      const m = moments[index] || {};
+      return '<div class="moment-row" data-moment-index="' + index + '">' +
+        '<label class="field"><span>Tahun</span><input type="text" data-moment-field="year" value="' + esc(m.year) + '" placeholder="2026"></label>' +
+        '<label class="field"><span>Judul</span><input type="text" data-moment-field="title" value="' + esc(m.title) + '" placeholder="Pertemuan pertama"></label>' +
+        '<label class="field"><span>Tempat</span><input type="text" data-moment-field="place" value="' + esc(m.place) + '" placeholder="Florence"></label>' +
+        '</div>';
+    }).join("");
+  }
+
+  // Fungsi resize gambar ke bingkai 440x560 dengan crop sederhana
+  function resizeImageToFrame(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = event => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+          const maxW = 440;
+          const maxH = 560;
+          // Hitung proporsi baru menjaga aspek ratio
+          if (width > height) {
+            if (width > maxW) {
+              height *= maxW / width;
+              width = maxW;
+            }
+          } else {
+            if (height > maxH) {
+              width *= maxH / height;
+              height = maxH;
+            }
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          // Center-crop jika aspek ratio tidak sama
+          const srcX = (img.width - width) / 2;
+          const srcY = (img.height - height) / 2;
+          ctx.drawImage(img, srcX, srcY, img.width, img.height, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', 0.8));
+        };
+        img.src = event.target.result;
+      };
+      reader.onerror = error => reject(error);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderGiftAccounts() {
+    const wrap = $("#gift-accounts");
+    if (!wrap) return;
+    if (!state.giftAccounts.length) {
+      wrap.innerHTML = '<p class="empty">Belum ada rekening. Tambahkan rekening pertama Anda.</p>';
+      return;
+    }
+    wrap.innerHTML = state.giftAccounts.map(function (account, index) {
+      const a = account || {};
+      return '<article class="album-item" data-gift-index="' + index + '">' +
+        '<div class="album-item__head"><span>Rekening ' + (index + 1) + '</span>' +
+        '<button type="button" class="btn btn--danger btn--sm" data-gift-remove="' + index + '">Hapus</button></div>' +
+        '<label class="field"><span>Bank</span>' +
+        '<input type="text" data-gift-field="bank" data-index="' + index + '" value="' + esc(a.bank) + '" placeholder="Bank Central Asia (BCA)"></label>' +
+        '<div class="grid grid--2">' +
+        '<label class="field"><span>Nomor rekening</span>' +
+        '<input type="text" data-gift-field="number" data-index="' + index + '" value="' + esc(a.number) + '" placeholder="1234567890"></label>' +
+        '<label class="field"><span>Atas nama</span>' +
+        '<input type="text" data-gift-field="holder" data-index="' + index + '" value="' + esc(a.holder) + '" placeholder="Nama pemilik"></label>' +
+        '</div>' +
+        '</article>';
+    }).join("");
+  }
+
+  function collectConfig() {
+    const c = JSON.parse(JSON.stringify(state.config || {}));
+    c.couple = c.couple || {};
+    c.introduction = c.introduction || {};
+    c.introduction.photos = c.introduction.photos || {};
+    c.wedding = c.wedding || {};
+    c.hero = c.hero || {};
+    c.story = c.story || {};
+    c.story.images = c.story.images || {};
+    c.gift = c.gift || {};
+    c.prewedding = c.prewedding || {};
+
+    const bride = val("bride-name");
+    const groom = val("groom-name");
+
+    c.couple.bride = bride;
+    c.couple.groom = groom;
+    c.couple.brideParents = val("bride-parents");
+    c.couple.groomParents = val("groom-parents");
+    c.couple.brideBirthplace = val("bride-birth");
+    c.couple.groomBirthplace = val("groom-birth");
+    c.couple.initials = { bride: initial(bride), groom: initial(groom) };
+
+    c.introduction.photos.bride = val("bride-photo-url");
+    c.introduction.photos.brideAlt = val("bride-photo-alt");
+    c.introduction.photos.groom = val("groom-photo-url");
+    c.introduction.photos.groomAlt = val("groom-photo-alt");
+
+    const datetime = val("wedding-datetime");
+    if (datetime) {
+      const derived = deriveDate(datetime);
+      if (derived) Object.assign(c.wedding, derived);
+    }
+    c.wedding.venueName = val("venue-name");
+    c.wedding.venueCity = val("venue-city");
+    c.wedding.venueAddress = val("venue-address");
+    c.wedding.mapUrl = val("venue-map");
+    syncInfo(c);
+
+    c.hero.photo = val("hero-photo-url");
+    c.hero.photoAlt = val("hero-photo-alt");
+    c.story.images.main = val("story-main-url");
+    c.story.images.mainAlt = val("story-main-alt");
+    c.story.images.detail = val("story-detail-url");
+    c.story.images.detailAlt = val("story-detail-alt");
+    c.prewedding.photos = state.album;
+
+    c.story.eyebrow = val("story-eyebrow");
+    c.story.title = val("story-title");
+    const extras = (Array.isArray(c.story.paragraphs) ? c.story.paragraphs : []).slice(2);
+    c.story.paragraphs = [val("story-paragraph-0"), val("story-paragraph-1")].concat(extras);
+    c.story.signature = [bride, groom].filter(Boolean).join(" & ");
+    c.story.moments = $$("#moments-editor .moment-row").map(function (row) {
+      return {
+        year: row.querySelector('[data-moment-field="year"]').value.trim(),
+        title: row.querySelector('[data-moment-field="title"]').value.trim(),
+        place: row.querySelector('[data-moment-field="place"]').value.trim()
+      };
+    });
+
+    c.gift.eyebrow = val("gift-eyebrow");
+    c.gift.title = val("gift-title");
+    c.gift.message = val("gift-message");
+    c.gift.accounts = state.giftAccounts;
+
+    return c;
+  }
+
+  function syncInfo(c) {
+    const info = Array.isArray(c.info) ? c.info : [];
+    const wedding = c.wedding || {};
+    const locationValue = wedding.venueName || "";
+    const locationNote = wedding.venueAddress || wedding.venueCity || "";
+    if (info[0]) info[0].value = wedding.dateShort || info[0].value;
+    if (info[1]) {
+      info[1].value = locationValue;
+      info[1].note = locationNote;
+      if (wedding.mapUrl) info[1].href = wedding.mapUrl;
+    }
+    if (info[2]) info[2].value = wedding.dateShort || info[2].value;
+    if (info[3]) {
+      info[3].value = locationValue;
+      info[3].note = locationNote;
+      if (wedding.mapUrl) info[3].href = wedding.mapUrl;
+    }
+    c.info = info;
+  }
+
+  async function saveConfig() {
+    if (!state.config) return;
+    setStatus("Menyimpan...", "loading");
+    try {
+      const config = collectConfig();
+      const result = await api("/api/config", { method: "PUT", body: { config: config } });
+      state.config = result && result.config ? result.config : config;
+      populateConfig();
+      setStatus("Perubahan tersimpan", "success");
+    } catch (error) {
+      setStatus(error.message, "error");
+    }
+  }
+
+  function readAsDataURL(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function () { resolve(reader.result); };
+      reader.onerror = function () { reject(new Error("Gagal membaca file.")); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function uploadFile(file) {
+    if (!file) throw new Error("Pilih file gambar terlebih dahulu.");
+    if (!/^image\//.test(file.type)) throw new Error("File harus berupa gambar.");
+    const data = await readAsDataURL(file);
+    const result = await api("/api/upload", { method: "POST", body: { filename: file.name, data: data } });
+    if (!result || !result.url) throw new Error("Unggah gagal.");
+    return result.url;
+  }
+
+  async function handleImageFile(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    setStatus("Mengunggah foto...", "loading");
+    try {
+      const url = await uploadFile(file);
+      const target = document.getElementById(input.dataset.target);
+      if (target) target.value = url;
+      const preview = document.getElementById(input.dataset.preview);
+      if (preview) preview.src = url;
+      setStatus("Foto diunggah", "success");
+    } catch (error) {
+      setStatus(error.message, "error");
+    }
+    input.value = "";
+  }
+
+  async function copyText(text) {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (error) {
+      const field = document.createElement("textarea");
+      field.value = text;
+      field.setAttribute("readonly", "");
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+      document.body.appendChild(field);
+      field.select();
+      try { document.execCommand("copy"); } catch (err) { /* ignore */ }
+      document.body.removeChild(field);
+    }
+  }
+
+  function openModal(id) {
+    const modal = document.getElementById(id);
+    if (!modal) return;
+    modal.hidden = false;
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeModal(id) {
+    const modal = document.getElementById(id);
+    if (!modal) return;
+    modal.hidden = true;
+    document.body.style.overflow = "";
+  }
+
+  async function loadRsvps() {
+    const wrap = $("#rsvp-list");
+    if (wrap) wrap.innerHTML = '<p class="empty">Memuat RSVP...</p>';
+    try {
+      const list = await api("/api/rsvps");
+      state.rsvps = Array.isArray(list) ? list : [];
+      renderRsvps();
+    } catch (error) {
+      setStatus(error.message, "error");
+      if (wrap) wrap.innerHTML = '<p class="empty">Gagal memuat RSVP.</p>';
+    }
+  }
+
+  function renderRsvps() {
+    const wrap = $("#rsvp-list");
+    if (!wrap) return;
+    if (!state.rsvps.length) {
+      wrap.innerHTML = '<p class="empty">Belum ada RSVP yang masuk.</p>';
+      return;
+    }
+    const sorted = state.rsvps.slice().sort(function (a, b) {
+      return new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0);
+    });
+    wrap.innerHTML = sorted.map(function (item) {
+      const attended = item.attendance !== "declined";
+      const tag = attended
+        ? '<span class="tag tag--on">Hadir</span>'
+        : '<span class="tag tag--off">Tidak hadir</span>';
+      const guests = attended && item.guests ? " · " + item.guests + " orang" : "";
+      return '<article class="list-item" data-rsvp-id="' + esc(item.id) + '">' +
+        '<div class="list-item__main">' +
+        '<p class="list-item__title">' + esc(item.name) + '</p>' +
+        '<p class="list-item__meta">' + tag + esc(guests) + ' · ' + esc(formatDateTime(item.submittedAt)) + '</p>' +
+        (item.message ? '<p class="list-item__message">' + esc(item.message) + '</p>' : '') +
+        '</div>' +
+        '<div class="list-item__actions">' +
+        '<button type="button" class="btn btn--ghost btn--sm" data-rsvp-edit="' + esc(item.id) + '">Edit</button>' +
+        '<button type="button" class="btn btn--danger btn--sm" data-rsvp-delete="' + esc(item.id) + '">Hapus</button>' +
+        '</div>' +
+        '</article>';
+    }).join("");
+  }
+
+  function openRsvpEditor(id) {
+    const item = state.rsvps.find(function (r) { return r.id === id; });
+    if (!item) return;
+    setVal("rsvp-edit-id", item.id);
+    setVal("rsvp-edit-name", item.name);
+    setVal("rsvp-edit-attendance", item.attendance === "declined" ? "declined" : "accepted");
+    setVal("rsvp-edit-guests", item.guests != null ? item.guests : 0);
+    setVal("rsvp-edit-message", item.message);
+    setVal("rsvp-edit-date", toDateTimeLocal(item.submittedAt));
+    openModal("rsvp-editor");
+  }
+
+  async function saveRsvpEdit() {
+    const id = val("rsvp-edit-id");
+    if (!id) return;
+    const name = val("rsvp-edit-name");
+    if (name.length < 2) {
+      setStatus("Nama minimal 2 karakter.", "error");
+      return;
+    }
+    const payload = {
+      name: name,
+      attendance: val("rsvp-edit-attendance") === "declined" ? "declined" : "accepted",
+      guests: Number(val("rsvp-edit-guests")) || 0,
+      message: val("rsvp-edit-message")
+    };
+    const date = val("rsvp-edit-date");
+    if (date) payload.submittedAt = new Date(date).toISOString();
+    try {
+      setStatus("Menyimpan RSVP...", "loading");
+      const result = await api("/api/rsvps/" + encodeURIComponent(id), { method: "PUT", body: payload });
+      const index = state.rsvps.findIndex(function (r) { return r.id === id; });
+      if (index !== -1 && result && result.rsvp) state.rsvps[index] = result.rsvp;
+      renderRsvps();
+      closeModal("rsvp-editor");
+      setStatus("RSVP diperbarui", "success");
+    } catch (error) {
+      setStatus(error.message, "error");
+    }
+  }
+
+  async function deleteRsvp(id) {
+    const item = state.rsvps.find(function (r) { return r.id === id; });
+    const label = item ? item.name : "RSVP ini";
+    if (!window.confirm('Hapus RSVP dari "' + label + '"?')) return;
+    try {
+      await api("/api/rsvps/" + encodeURIComponent(id), { method: "DELETE" });
+      state.rsvps = state.rsvps.filter(function (r) { return r.id !== id; });
+      renderRsvps();
+      setStatus("RSVP dihapus", "success");
+    } catch (error) {
+      setStatus(error.message, "error");
+    }
+  }
+
+  async function loadGuests() {
+    const wrap = $("#guest-list");
+    if (wrap) wrap.innerHTML = '<p class="empty">Memuat tamu...</p>';
+    try {
+      const list = await api("/api/guests");
+      state.guests = Array.isArray(list) ? list : [];
+      renderGuests();
+    } catch (error) {
+      setStatus(error.message, "error");
+      if (wrap) wrap.innerHTML = '<p class="empty">Gagal memuat tamu.</p>';
+    }
+  }
+
+  function renderGuests() {
+    const wrap = $("#guest-list");
+    if (!wrap) return;
+    if (!state.guests.length) {
+      wrap.innerHTML = '<p class="empty">Belum ada tamu undangan.</p>';
+      return;
+    }
+    wrap.innerHTML = state.guests.map(function (guest) {
+      return '<article class="list-item" data-guest-id="' + esc(guest.id) + '">' +
+        '<div class="list-item__main">' +
+        '<p class="list-item__title">' + esc(guest.name) + '</p>' +
+        '<p class="list-item__meta">' + esc(guest.address || "Tanpa keterangan") + '</p>' +
+        '<div class="link-row">' +
+        '<input type="text" readonly value="' + esc(guest.link) + '">' +
+        '<button type="button" class="btn btn--ghost btn--sm" data-guest-copy="' + esc(guest.id) + '">Salin</button>' +
+        '</div>' +
+        '</div>' +
+        '<div class="list-item__actions">' +
+        '<button type="button" class="btn btn--ghost btn--sm" data-guest-edit="' + esc(guest.id) + '">Edit</button>' +
+        '<button type="button" class="btn btn--danger btn--sm" data-guest-delete="' + esc(guest.id) + '">Hapus</button>' +
+        '</div>' +
+        '</article>';
+    }).join("");
+  }
+
+  async function addGuest() {
+    const name = val("guest-name");
+    if (name.length < 2) {
+      setStatus("Nama tamu minimal 2 karakter.", "error");
+      return;
+    }
+    try {
+      setStatus("Menambahkan tamu...", "loading");
+      const result = await api("/api/guests", {
+        method: "POST",
+        body: { name: name, address: val("guest-address") }
+      });
+      if (result && result.guest) state.guests.push(result.guest);
+      setVal("guest-name", "");
+      setVal("guest-address", "");
+      renderGuests();
+      setStatus("Tamu ditambahkan", "success");
+    } catch (error) {
+      setStatus(error.message, "error");
+    }
+  }
+
+  function openGuestEditor(id) {
+    const guest = state.guests.find(function (g) { return g.id === id; });
+    if (!guest) return;
+    setVal("guest-edit-id", guest.id);
+    setVal("guest-edit-name", guest.name);
+    setVal("guest-edit-address", guest.address);
+    openModal("guest-editor");
+  }
+
+  async function saveGuestEdit() {
+    const id = val("guest-edit-id");
+    if (!id) return;
+    const name = val("guest-edit-name");
+    if (name.length < 2) {
+      setStatus("Nama tamu minimal 2 karakter.", "error");
+      return;
+    }
+    try {
+      setStatus("Menyimpan tamu...", "loading");
+      const result = await api("/api/guests/" + encodeURIComponent(id), {
+        method: "PUT",
+        body: { name: name, address: val("guest-edit-address") }
+      });
+      const index = state.guests.findIndex(function (g) { return g.id === id; });
+      if (index !== -1 && result && result.guest) state.guests[index] = result.guest;
+      renderGuests();
+      closeModal("guest-editor");
+      setStatus("Tamu diperbarui", "success");
+    } catch (error) {
+      setStatus(error.message, "error");
+    }
+  }
+
+  async function deleteGuest(id) {
+    const guest = state.guests.find(function (g) { return g.id === id; });
+    const label = guest ? guest.name : "tamu ini";
+    if (!window.confirm('Hapus tamu "' + label + '"?')) return;
+    try {
+      await api("/api/guests/" + encodeURIComponent(id), { method: "DELETE" });
+      state.guests = state.guests.filter(function (g) { return g.id !== id; });
+      renderGuests();
+      setStatus("Tamu dihapus", "success");
+    } catch (error) {
+      setStatus(error.message, "error");
+    }
+  }
+
+  function initNavigation() {
+    $("#page-nav").addEventListener("click", function (event) {
+      const btn = event.target.closest(".nav-item");
+      if (btn) showPage(btn.dataset.page);
+    });
+
+    $("#save-config").addEventListener("click", saveConfig);
+    $("#client-save").addEventListener("click", saveClient);
+    $("#client-delete").addEventListener("click", deleteClient);
+    $("#album-add").addEventListener("click", function () {
+      state.album.push({ src: "", alt: "", caption: "" });
+      renderAlbum();
+    });
+    $("#gift-add").addEventListener("click", function () {
+      state.giftAccounts.push({ bank: "", number: "", holder: "" });
+      renderGiftAccounts();
+    });
+    $("#rsvp-refresh").addEventListener("click", loadRsvps);
+    $("#guest-refresh").addEventListener("click", loadGuests);
+    $("#guest-add").addEventListener("click", addGuest);
+    $("#rsvp-edit-save").addEventListener("click", saveRsvpEdit);
+    $("#guest-edit-save").addEventListener("click", saveGuestEdit);
+  }
+
+  async function loadClient() {
+    try {
+      const result = await api("/api/client");
+      state.client = (result && result.client) || null;
+      renderClient();
+    } catch (error) {
+      setStatus(error.message, "error");
+    }
+  }
+
+  function renderClient() {
+    const c = state.client;
+    const nameEl = $("#client-name");
+    const usernameEl = $("#client-username");
+    const passwordEl = $("#client-password");
+    const deleteBtn = $("#client-delete");
+    const saveBtn = $("#client-save");
+    const currentEl = $("#client-current");
+    const titleEl = $("#client-card-title");
+    const hintEl = $("#client-password-hint");
+
+    if (nameEl) nameEl.value = c ? c.name : "";
+    if (usernameEl) usernameEl.value = c ? c.username : "";
+    if (passwordEl) passwordEl.value = "";
+    if (deleteBtn) deleteBtn.hidden = !c;
+    if (saveBtn) saveBtn.textContent = c ? "Perbarui Client" : "Tambah Client";
+    if (titleEl) titleEl.textContent = c ? "Kelola Client" : "Tambah Client";
+    if (currentEl) currentEl.textContent = c ? "Client aktif: " + c.name + " (@" + c.username + ")" : "Belum ada client.";
+    if (hintEl) hintEl.textContent = c ? "Kosongkan jika password tidak diubah." : "Minimal 6 karakter.";
+  }
+
+  async function saveClient() {
+    const name = val("client-name");
+    const username = val("client-username");
+    const password = $("#client-password") ? $("#client-password").value : "";
+
+    if (name.length < 2) {
+      setStatus("Nama client minimal 2 karakter.", "error");
+      return;
+    }
+    if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
+      setStatus("Username 3-32 karakter, hanya huruf, angka, titik, garis bawah, atau strip.", "error");
+      return;
+    }
+    if (!state.client && password.length < 6) {
+      setStatus("Password client minimal 6 karakter.", "error");
+      return;
+    }
+    if (state.client && password && password.length < 6) {
+      setStatus("Password client minimal 6 karakter.", "error");
+      return;
+    }
+
+    setStatus("Menyimpan client...", "loading");
+    try {
+      const body = { name: name, username: username };
+      if (password) body.password = password;
+      let result;
+      if (state.client) {
+        result = await api("/api/client", { method: "PUT", body: body });
+      } else {
+        result = await api("/api/client", { method: "POST", body: body });
+      }
+      state.client = (result && result.client) || null;
+      renderClient();
+      setStatus(state.client ? "Client tersimpan" : "Client disimpan", "success");
+    } catch (error) {
+      setStatus(error.message, "error");
+    }
+  }
+
+  async function deleteClient() {
+    if (!state.client) return;
+    if (!window.confirm("Hapus akun client " + state.client.name + "?")) return;
+    setStatus("Menghapus client...", "loading");
+    try {
+      await api("/api/client", { method: "DELETE" });
+      state.client = null;
+      renderClient();
+      setStatus("Client dihapus", "success");
+    } catch (error) {
+      setStatus(error.message, "error");
+    }
+  }
+
+  function initDelegatedEvents() {
+    document.addEventListener("input", function (event) {
+      const input = event.target;
+      if (input.matches && input.matches("[data-preview]") && input.type !== "file") {
+        const img = document.getElementById(input.dataset.preview);
+        if (img) img.src = input.value;
+      }
+    });
+
+    document.addEventListener("change", function (event) {
+      const input = event.target;
+      if (input.matches && input.matches("[data-image-file]")) {
+        handleImageFile(input);
+      }
+    });
+
+    $("#wedding-datetime").addEventListener("input", updateDateHint);
+
+    $("#album-list").addEventListener("input", function (event) {
+      const input = event.target;
+      if (!input.matches("[data-album-field]")) return;
+      const index = Number(input.dataset.index);
+      const item = state.album[index];
+      if (item) item[input.dataset.albumField] = input.value;
+    });
+
+    $("#album-list").addEventListener("click", function (event) {
+      const btn = event.target.closest("[data-album-remove]");
+      if (!btn) return;
+      state.album.splice(Number(btn.dataset.albumRemove), 1);
+      renderAlbum();
+    });
+
+    $("#album-list").addEventListener("change", async function (event) {
+      const input = event.target;
+      if (!input.matches("[data-album-upload]")) return;
+      const index = Number(input.dataset.albumUpload);
+      const file = input.files && input.files[0];
+      if (!file) return;
+      setStatus("Meresize...", "loading");
+      try {
+        const dataURL = await resizeImageToFrame(file);
+        if (state.album[index]) state.album[index].src = dataURL;
+        renderAlbum();
+        setStatus("Foto diunggah", "success");
+      } catch (error) {
+        setStatus(error.message, "error");
+      }
+      input.value = "";
+    });
+
+    $("#gift-accounts").addEventListener("input", function (event) {
+      const input = event.target;
+      if (!input.matches("[data-gift-field]")) return;
+      const index = Number(input.dataset.index);
+      const item = state.giftAccounts[index];
+      if (item) item[input.dataset.giftField] = input.value;
+    });
+
+    $("#gift-accounts").addEventListener("click", function (event) {
+      const btn = event.target.closest("[data-gift-remove]");
+      if (!btn) return;
+      state.giftAccounts.splice(Number(btn.dataset.giftRemove), 1);
+      renderGiftAccounts();
+    });
+
+    $("#rsvp-list").addEventListener("click", function (event) {
+      const edit = event.target.closest("[data-rsvp-edit]");
+      if (edit) return openRsvpEditor(edit.dataset.rsvpEdit);
+      const del = event.target.closest("[data-rsvp-delete]");
+      if (del) return deleteRsvp(del.dataset.rsvpDelete);
+    });
+
+    $("#guest-list").addEventListener("click", function (event) {
+      const copy = event.target.closest("[data-guest-copy]");
+      if (copy) {
+        const guest = state.guests.find(function (g) { return g.id === copy.dataset.guestCopy; });
+        if (guest) copyText(guest.link).then(function () { setStatus("Link disalin", "success"); });
+        return;
+      }
+      const edit = event.target.closest("[data-guest-edit]");
+      if (edit) return openGuestEditor(edit.dataset.guestEdit);
+      const del = event.target.closest("[data-guest-delete]");
+      if (del) return deleteGuest(del.dataset.guestDelete);
+    });
+
+    document.addEventListener("click", function (event) {
+      const closer = event.target.closest("[data-close-modal]");
+      if (closer) closeModal(closer.dataset.closeModal);
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        closeModal("rsvp-editor");
+        closeModal("guest-editor");
+      }
+    });
+  }
+
+  async function init() {
+    initNavigation();
+    initDelegatedEvents();
+    await bootstrap();
+    // Attach login/logout listeners for client dashboard
+    if (!state.user || state.user.role === "client") {
+      $("#login-form").addEventListener("submit", handleLogin);
+      $("#logout").addEventListener("click", handleLogout);
+    }
+  }
+
+  async function bootstrap() {
+    try {
+      const me = await api("/api/me");
+      state.user = me.user;
+      await startDashboard();
+    } catch (error) {
+      showLogin();
+    }
+  }
+
+  async function startDashboard() {
+    const user = state.user;
+    if (!user) return showLogin();
+    $("#login-view").hidden = true;
+    $("#app-view").hidden = false;
+    $("#brand-name").textContent = user.name || user.username || "Dashboard";
+    $("#brand-mark").textContent = initial(user.name || user.username) || "D";
+    $("#brand-role").textContent = user.role === "developer" ? "Developer" : "Client";
+    const isDev = user.role === "developer";
+    $$("[data-developer-only]").forEach(function (el) { el.hidden = !isDev; });
+    $("#logout").hidden = false;
+
+    if (isDev) {
+      await loadConfig();
+      showPage("couple");
+    } else {
+      showPage("guests");
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+
+  function showLogin() {
+    state.user = null;
+    state.config = null;
+    $("#login-view").hidden = false;
+    $("#app-view").hidden = true;
+    $("#login-error").textContent = "";
+    $("#login-username").value = "";
+    $("#login-password").value = "";
+  }
+
+  async function handleLogin(event) {
+    event.preventDefault();
+    const username = $("#login-username").value.trim();
+    const password = $("#login-password").value;
+    const errorEl = $("#login-error");
+    errorEl.textContent = "";
+    if (!username || !password) {
+      errorEl.textContent = "Username dan password wajib diisi.";
+      return;
+    }
+    const button = $("#login-submit");
+    button.disabled = true;
+    button.textContent = "Memproses...";
+    try {
+      const result = await api("/api/login", { method: "POST", body: { username, password } });
+      state.user = result.user;
+      await startDashboard();
+    } catch (error) {
+      $("#login-error").textContent = error.message || "Login gagal.";
+    } finally {
+      button.disabled = false;
+      button.textContent = "Masuk";
+    }
+  }
+
+  async function handleLogout() {
+    try { await api("/api/logout", { method: "POST" }); } catch (e) { /* ignore */ }
+    state.user = null;
+    state.config = null;
+    showLogin();
+  }
+
+  // Bind event listener
+  $("#login-form").addEventListener("submit", handleLogin);
+  $("#logout").addEventListener("click", handleLogout);
+
+  // End of script
+})();

@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard Undangan</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <div class="login" id="login-view" hidden>
+    <form class="login__card" id="login-form" autocomplete="off">
+      <div class="login__brand">
+        <span class="sidebar__mark" id="login-mark">D</span>
+        <div>
+          <strong id="login-title">Dashboard Undangan</strong>
+          <small>Masuk untuk melanjutkan</small>
+        </div>
+      </div>
+      <label class="field">
+        <span>Username</span>
+        <input type="text" id="login-username" autocomplete="username" placeholder="Username">
+      </label>
+      <label class="field">
+        <span>Password</span>
+        <input type="password" id="login-password" autocomplete="current-password" placeholder="Password">
+      </label>
+      <p class="login__error" id="login-error" role="alert"></p>
+      <button type="submit" class="btn btn--primary login__submit" id="login-submit">Masuk</button>
+    </form>
+  </div>
+
+  <div class="app-view" id="app-view" hidden>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar__brand">
+        <span class="sidebar__mark" id="brand-mark">D</span>
+        <div>
+          <strong id="brand-name">Dashboard</strong>
+          <small id="brand-role">Dashboard Undangan</small>
+        </div>
+      </div>
+
+      <nav class="sidebar__nav" id="page-nav">
+        <button type="button" class="nav-item is-active" data-page="couple" data-developer-only>Mempelai</button>
+        <button type="button" class="nav-item" data-page="date" data-developer-only>Tanggal &amp; Lokasi</button>
+        <button type="button" class="nav-item" data-page="photos" data-developer-only>Foto</button>
+        <button type="button" class="nav-item" data-page="story" data-developer-only>Kisah Kami</button>
+        <button type="button" class="nav-item" data-page="gift" data-developer-only>Wedding Gift</button>
+        <button type="button" class="nav-item" data-page="rsvp" data-developer-only>Kolom RSVP</button>
+        <button type="button" class="nav-item" data-page="guests">Tamu Undangan</button>
+        <button type="button" class="nav-item" data-page="client" data-developer-only>Kelola Client</button>
+      </nav>
+
+      <div class="sidebar__foot">
+        <a href="/" target="_blank" rel="noopener" class="link-preview">Lihat undangan &rarr;</a>
+        <button type="button" class="nav-item nav-item--logout" id="logout">Keluar</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <p class="topbar__eyebrow">Dashboard</p>
+          <h1 id="page-title">Mempelai</h1>
+        </div>
+        <div class="topbar__actions">
+          <span class="status" id="save-status" role="status" aria-live="polite"></span>
+          <button type="button" class="btn btn--primary" id="save-config">Simpan Perubahan</button>
+        </div>
+      </header>
+
+      <div class="content">
+
+        <!-- MEMPELAI -->
+        <section class="panel" data-panel="couple">
+          <div class="panel__intro">
+            <h2>Data Mempelai</h2>
+            <p>Nama mempelai di sini otomatis dipakai di seluruh halaman, termasuk inisial dan tanda tangan kisah.</p>
+          </div>
+
+          <div class="grid grid--2">
+            <article class="card">
+              <h3 class="card__title">Mempelai Wanita</h3>
+              <label class="field">
+                <span>Nama lengkap</span>
+                <input type="text" id="bride-name" placeholder="Nama mempelai wanita">
+              </label>
+              <label class="field">
+                <span>Nama orang tua</span>
+                <input type="text" id="bride-parents" placeholder="Putri dari Bapak ... &amp; Ibu ...">
+              </label>
+              <label class="field">
+                <span>Tempat lahir / asal</span>
+                <input type="text" id="bride-birth" placeholder="Contoh: Firenze, Italia">
+              </label>
+              <div class="image-field">
+                <div class="image-field__preview">
+                  <img id="bride-photo-preview" alt="Foto mempelai wanita">
+                </div>
+                <label class="field">
+                  <span>URL foto</span>
+                  <input type="text" id="bride-photo-url" data-preview="bride-photo-preview" placeholder="https://...">
+                </label>
+                <div class="image-field__row">
+                  <label class="field">
+                    <span>Alt foto</span>
+                    <input type="text" id="bride-photo-alt" placeholder="Deskripsi foto">
+                  </label>
+                  <label class="file-btn">
+                    Unggah foto
+                    <input type="file" accept="image/*" data-image-file data-target="bride-photo-url" data-preview="bride-photo-preview">
+                  </label>
+                </div>
+              </div>
+            </article>
+
+            <article class="card">
+              <h3 class="card__title">Mempelai Pria</h3>
+              <label class="field">
+                <span>Nama lengkap</span>
+                <input type="text" id="groom-name" placeholder="Nama mempelai pria">
+              </label>
+              <label class="field">
+                <span>Nama orang tua</span>
+                <input type="text" id="groom-parents" placeholder="Putra dari Bapak ... &amp; Ibu ...">
+              </label>
+              <label class="field">
+                <span>Tempat lahir / asal</span>
+                <input type="text" id="groom-birth" placeholder="Contoh: Milano, Italia">
+              </label>
+              <div class="image-field">
+                <div class="image-field__preview">
+                  <img id="groom-photo-preview" alt="Foto mempelai pria">
+                </div>
+                <label class="field">
+                  <span>URL foto</span>
+                  <input type="text" id="groom-photo-url" data-preview="groom-photo-preview" placeholder="https://...">
+                </label>
+                <div class="image-field__row">
+                  <label class="field">
+                    <span>Alt foto</span>
+                    <input type="text" id="groom-photo-alt" placeholder="Deskripsi foto">
+                  </label>
+                  <label class="file-btn">
+                    Unggah foto
+                    <input type="file" accept="image/*" data-image-file data-target="groom-photo-url" data-preview="groom-photo-preview">
+                  </label>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- TANGGAL & LOKASI -->
+        <section class="panel" data-panel="date" hidden>
+          <div class="panel__intro">
+            <h2>Tanggal &amp; Lokasi Resepsi</h2>
+            <p>Satu tanggal dan satu lokasi ini mengatur header, footer, hitung mundur, dan kartu detail acara sekaligus.</p>
+          </div>
+
+          <div class="grid grid--2">
+            <article class="card">
+              <h3 class="card__title">Waktu Resepsi</h3>
+              <label class="field">
+                <span>Tanggal &amp; jam resepsi</span>
+                <input type="datetime-local" id="wedding-datetime">
+              </label>
+              <p class="hint" id="date-hint"></p>
+            </article>
+
+            <article class="card">
+              <h3 class="card__title">Lokasi</h3>
+              <label class="field">
+                <span>Nama tempat / venue</span>
+                <input type="text" id="venue-name" placeholder="Villa del Balbianello">
+              </label>
+              <label class="field">
+                <span>Kota / wilayah</span>
+                <input type="text" id="venue-city" placeholder="Danau Como, Italia">
+              </label>
+              <label class="field">
+                <span>Alamat lengkap</span>
+                <input type="text" id="venue-address" placeholder="Via ...">
+              </label>
+              <label class="field">
+                <span>URL Google Maps</span>
+                <input type="text" id="venue-map" placeholder="https://www.google.com/maps/...">
+              </label>
+            </article>
+          </div>
+        </section>
+
+        <!-- FOTO -->
+        <section class="panel" data-panel="photos" hidden>
+          <div class="panel__intro">
+            <h2>Foto Undangan</h2>
+            <p>Kelola foto header, foto kisah kami, dan foto album dalam satu halaman.</p>
+          </div>
+
+          <article class="card">
+            <h3 class="card__title">Foto Header</h3>
+            <div class="image-field">
+              <div class="image-field__preview image-field__preview--wide">
+                <img id="hero-photo-preview" alt="Foto header">
+              </div>
+              <label class="field">
+                <span>URL foto</span>
+                <input type="text" id="hero-photo-url" data-preview="hero-photo-preview" placeholder="https://...">
+              </label>
+              <div class="image-field__row">
+                <label class="field">
+                  <span>Alt foto</span>
+                  <input type="text" id="hero-photo-alt" placeholder="Deskripsi foto header">
+                </label>
+                <label class="file-btn">
+                  Unggah foto
+                  <input type="file" accept="image/*" data-image-file data-target="hero-photo-url" data-preview="hero-photo-preview">
+                </label>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <h3 class="card__title">Foto Kisah Kami</h3>
+            <div class="grid grid--2">
+              <div class="image-field">
+                <div class="image-field__preview">
+                  <img id="story-main-preview" alt="Foto utama kisah">
+                </div>
+                <label class="field">
+                  <span>URL foto utama</span>
+                  <input type="text" id="story-main-url" data-preview="story-main-preview" placeholder="https://...">
+                </label>
+                <div class="image-field__row">
+                  <label class="field">
+                    <span>Alt foto utama</span>
+                    <input type="text" id="story-main-alt" placeholder="Deskripsi foto">
+                  </label>
+                  <label class="file-btn">
+                    Unggah
+                    <input type="file" accept="image/*" data-image-file data-target="story-main-url" data-preview="story-main-preview">
+                  </label>
+                </div>
+              </div>
+
+              <div class="image-field">
+                <div class="image-field__preview">
+                  <img id="story-detail-preview" alt="Foto detail kisah">
+                </div>
+                <label class="field">
+                  <span>URL foto detail</span>
+                  <input type="text" id="story-detail-url" data-preview="story-detail-preview" placeholder="https://...">
+                </label>
+                <div class="image-field__row">
+                  <label class="field">
+                    <span>Alt foto detail</span>
+                    <input type="text" id="story-detail-alt" placeholder="Deskripsi foto">
+                  </label>
+                  <label class="file-btn">
+                    Unggah
+                    <input type="file" accept="image/*" data-image-file data-target="story-detail-url" data-preview="story-detail-preview">
+                  </label>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__head">
+              <h3 class="card__title">Foto Album Prewedding</h3>
+              <button type="button" class="btn btn--ghost btn--sm" id="album-add">+ Tambah Foto</button>
+            </div>
+            <div class="stack" id="album-list"></div>
+          </article>
+        </section>
+
+        <!-- KELOLA FOTO -->
+        <section class="panel" data-panel="photos" hidden>
+          <div class="panel__intro">
+            <h2>Unggah Foto</h2>
+            <p>Pilih foto dari galeri untuk diupload. Setiap foto akan di-resize otomatis ke ukuran bingkai 440x560.</p>
+          </div>
+
+          <article class="card">
+            <div class="card__head">
+              <h3 class="card__title">Album Foto</h3>
+            </div>
+            <div class="stack" id="album-list"></div>
+          </article>
+        </section>
+
+        <!-- KISAH KAMI -->
+        <section class="panel" data-panel="story" hidden>
+          <div class="panel__intro">
+            <h2>Kisah Kami</h2>
+            <p>Ubah judul, isi cerita, serta tiga momen perjalanan cinta kalian.</p>
+          </div>
+
+          <article class="card">
+            <label class="field">
+              <span>Eyebrow</span>
+              <input type="text" id="story-eyebrow" placeholder="Kisah Kami">
+            </label>
+            <label class="field">
+              <span>Judul kisah</span>
+              <input type="text" id="story-title" placeholder="Cinta yang tumbuh seperti taman">
+            </label>
+            <label class="field">
+              <span>Paragraf 1</span>
+              <textarea id="story-paragraph-0" rows="4"></textarea>
+            </label>
+            <label class="field">
+              <span>Paragraf 2</span>
+              <textarea id="story-paragraph-1" rows="4"></textarea>
+            </label>
+            <p class="hint">Tanda tangan otomatis mengikuti nama mempelai.</p>
+          </article>
+
+          <article class="card">
+            <h3 class="card__title">Momen Perjalanan</h3>
+            <div class="moments" id="moments-editor"></div>
+          </article>
+        </section>
+
+        <!-- WEDDING GIFT -->
+        <section class="panel" data-panel="gift" hidden>
+          <div class="panel__intro">
+            <h2>Wedding Gift</h2>
+            <p>Atur teks hadiah dan kelola rekening yang ditampilkan pada kartu ATM.</p>
+          </div>
+
+          <article class="card">
+            <label class="field">
+              <span>Eyebrow</span>
+              <input type="text" id="gift-eyebrow" placeholder="Wedding Gift">
+            </label>
+            <label class="field">
+              <span>Judul</span>
+              <input type="text" id="gift-title" placeholder="Hadiah Pernikahan">
+            </label>
+            <label class="field">
+              <span>Pesan</span>
+              <textarea id="gift-message" rows="3"></textarea>
+            </label>
+          </article>
+
+          <article class="card">
+            <div class="card__head">
+              <h3 class="card__title">Rekening</h3>
+              <button type="button" class="btn btn--ghost btn--sm" id="gift-add">+ Tambah Rekening</button>
+            </div>
+            <div class="stack" id="gift-accounts"></div>
+          </article>
+        </section>
+
+        <!-- KOLOM RSVP -->
+        <section class="panel" data-panel="rsvp" hidden>
+          <div class="panel__intro">
+            <h2>Kolom RSVP</h2>
+            <p>Semua RSVP yang masuk tampil di undangan. Anda dapat mengedit atau menghapusnya di sini.</p>
+          </div>
+          <div class="card">
+            <div class="card__head">
+              <h3 class="card__title">Daftar RSVP</h3>
+              <button type="button" class="btn btn--ghost btn--sm" id="rsvp-refresh">Muat ulang</button>
+            </div>
+            <div class="stack" id="rsvp-list"></div>
+          </div>
+        </section>
+
+        <!-- TAMU UNDANGAN -->
+        <section class="panel" data-panel="guests" hidden>
+          <div class="panel__intro">
+            <h2>Tamu Undangan</h2>
+            <p>Tambahkan tamu untuk membuat link undangan personal. Bagikan link yang muncul di samping nama tamu.</p>
+          </div>
+
+          <article class="card">
+            <h3 class="card__title">Tambah Tamu</h3>
+            <div class="grid grid--3">
+              <label class="field">
+                <span>Nama tamu</span>
+                <input type="text" id="guest-name" placeholder="Nama tamu">
+              </label>
+              <label class="field">
+                <span>Keterangan / alamat</span>
+                <input type="text" id="guest-address" placeholder="Contoh: Keluarga, Jakarta">
+              </label>
+              <div class="field field--action">
+                <span>&nbsp;</span>
+                <button type="button" class="btn btn--primary" id="guest-add">Tambah Tamu</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__head">
+              <h3 class="card__title">Daftar Tamu</h3>
+              <button type="button" class="btn btn--ghost btn--sm" id="guest-refresh">Muat ulang</button>
+            </div>
+            <div class="stack" id="guest-list"></div>
+          </article>
+        </section>
+
+        <!-- KELOLA CLIENT -->
+        <section class="panel" data-panel="client" hidden>
+          <div class="panel__intro">
+            <h2>Kelola Client</h2>
+            <p>Buat satu akun client. Client hanya dapat mengelola Tamu Undangan pada dashboard khususnya.</p>
+          </div>
+
+          <article class="card">
+            <div class="card__head">
+              <h3 class="card__title" id="client-card-title">Tambah Client</h3>
+              <span class="status" id="client-current">Belum ada client.</span>
+            </div>
+            <p class="hint" id="client-note">Maksimal satu akun client. Username dan password dipakai client untuk masuk ke dashboard.</p>
+            <label class="field">
+              <span>Nama Client</span>
+              <input type="text" id="client-name" placeholder="Nama client">
+            </label>
+            <div class="grid grid--2">
+              <label class="field">
+                <span>Username Client</span>
+                <input type="text" id="client-username" placeholder="username" autocomplete="off">
+              </label>
+              <label class="field">
+                <span>Password Client</span>
+                <input type="password" id="client-password" placeholder="Minimal 6 karakter" autocomplete="new-password">
+                <small class="hint" id="client-password-hint">Minimal 6 karakter.</small>
+              </label>
+            </div>
+            <div class="card__head">
+              <span></span>
+              <div class="list-item__actions">
+                <button type="button" class="btn btn--danger btn--sm" id="client-delete" hidden>Hapus Client</button>
+                <button type="button" class="btn btn--primary btn--sm" id="client-save">Tambah Client</button>
+              </div>
+            </div>
+          </article>
+        </section>
+
+      </div>
+    </main>
+  </div>
+  </div>
+
+  <!-- RSVP EDITOR -->
+  <div class="modal" id="rsvp-editor" hidden>
+    <div class="modal__backdrop" data-close-modal="rsvp-editor"></div>
+    <div class="modal__dialog" role="dialog" aria-modal="true" aria-labelledby="rsvp-editor-title">
+      <h3 id="rsvp-editor-title">Edit RSVP</h3>
+      <input type="hidden" id="rsvp-edit-id">
+      <label class="field">
+        <span>Nama</span>
+        <input type="text" id="rsvp-edit-name">
+      </label>
+      <div class="grid grid--2">
+        <label class="field">
+          <span>Kehadiran</span>
+          <select id="rsvp-edit-attendance">
+            <option value="accepted">Hadir</option>
+            <option value="declined">Tidak hadir</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Jumlah tamu</span>
+          <input type="number" id="rsvp-edit-guests" min="0" max="20">
+        </label>
+      </div>
+      <label class="field">
+        <span>Pesan</span>
+        <textarea id="rsvp-edit-message" rows="3"></textarea>
+      </label>
+      <label class="field">
+        <span>Tanggal kirim</span>
+        <input type="datetime-local" id="rsvp-edit-date">
+      </label>
+      <div class="modal__actions">
+        <button type="button" class="btn btn--ghost" data-close-modal="rsvp-editor">Batal</button>
+        <button type="button" class="btn btn--primary" id="rsvp-edit-save">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GUEST EDITOR -->
+  <div class="modal" id="guest-editor" hidden>
+    <div class="modal__backdrop" data-close-modal="guest-editor"></div>
+    <div class="modal__dialog" role="dialog" aria-modal="true" aria-labelledby="guest-editor-title">
+      <h3 id="guest-editor-title">Edit Tamu</h3>
+      <input type="hidden" id="guest-edit-id">
+      <label class="field">
+        <span>Nama tamu</span>
+        <input type="text" id="guest-edit-name">
+      </label>
+      <label class="field">
+        <span>Keterangan / alamat</span>
+        <input type="text" id="guest-edit-address">
+      </label>
+      <div class="modal__actions">
+        <button type="button" class="btn btn--ghost" data-close-modal="guest-editor">Batal</button>
+        <button type="button" class="btn btn--primary" id="guest-edit-save">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="admin.js"></script>
+</body>
+</html>

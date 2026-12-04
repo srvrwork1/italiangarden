@@ -115,6 +115,10 @@
     <symbol id="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
       <path d="m4.5 12.5 5 5 10-11"/>
     </symbol>
+    <symbol id="icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/>
+      <path d="M15.5 8.5V6.2A2.2 2.2 0 0 0 13.3 4H6.2A2.2 2.2 0 0 0 4 6.2v7.1a2.2 2.2 0 0 0 2.2 2.2h2.3"/>
+    </symbol>
     <symbol id="icon-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="12" cy="12" r="9"/>
       <path d="M12 7.4v5.4M12 16.5h.01"/>
@@ -225,6 +229,50 @@
       </div>
     </section>
 
+    <section class="couple section" id="couple" aria-labelledby="couple-title">
+      <div class="container">
+        <div class="couple__head" data-reveal>
+          <p class="eyebrow eyebrow--ornament">Mempelai</p>
+          <h2 class="sr-only" id="couple-title">Kedua mempelai</h2>
+          <p class="couple__message" data-bind="introduction.message">Tanpa mengurangi rasa hormat. Kami mengundang Bapak/Ibu/Saudara/i serta kerabat sekalian untuk menghadiri acara pernikahan kami.</p>
+        </div>
+
+        <div class="couple__grid">
+          <article class="couple__person" data-reveal>
+            <figure class="couple__photo">
+              <div class="couple__media">
+                <img src="https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&w=800&h=1000&q=80"
+                     data-bind-src="introduction.photos.bride" data-bind-alt="introduction.photos.brideAlt"
+                     alt="Potret calon mempelai wanita, Alessandra"
+                     width="800" height="1000" loading="lazy" decoding="async">
+              </div>
+              <img class="couple__frame-art" src="assets/img/floral-frame.svg" alt="" aria-hidden="true" width="440" height="560">
+            </figure>
+            <h3 class="couple__name" data-bind="couple.bride">Alessandra</h3>
+            <p class="couple__parents" data-bind="couple.brideParents">Putri dari Bapak Marco Rossi &amp; Ibu Giulia Bianchi</p>
+            <p class="couple__birth"><span class="couple__birth-label">Lahir di</span> <span data-bind="couple.brideBirthplace">Firenze, Italia</span></p>
+          </article>
+
+          <div class="couple__amp" aria-hidden="true">&amp;</div>
+
+          <article class="couple__person" data-reveal style="--reveal-delay: 120ms">
+            <figure class="couple__photo">
+              <div class="couple__media">
+                <img src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=800&h=1000&q=80"
+                     data-bind-src="introduction.photos.groom" data-bind-alt="introduction.photos.groomAlt"
+                     alt="Potret calon mempelai pria, Davide"
+                     width="800" height="1000" loading="lazy" decoding="async">
+              </div>
+              <img class="couple__frame-art" src="assets/img/floral-frame.svg" alt="" aria-hidden="true" width="440" height="560">
+            </figure>
+            <h3 class="couple__name" data-bind="couple.groom">Davide</h3>
+            <p class="couple__parents" data-bind="couple.groomParents">Putra dari Bapak Luigi Conti &amp; Ibu Sofia Romano</p>
+            <p class="couple__birth"><span class="couple__birth-label">Lahir di</span> <span data-bind="couple.groomBirthplace">Milano, Italia</span></p>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <section class="info section" id="details" aria-labelledby="details-title">
       <div class="container">
         <div class="section-head section-head--center" data-reveal>
@@ -275,17 +323,6 @@
       </div>
     </section>
 
-    <section class="day section" id="day" aria-labelledby="day-title">
-      <div class="container">
-        <div class="section-head section-head--center" data-reveal>
-          <p class="eyebrow">Perayaan</p>
-          <h2 class="section-title" id="day-title">Hari Bahagia</h2>
-          <p class="script-accent">Perayaan penuh cinta</p>
-        </div>
-        <div class="timeline" id="timeline"></div>
-      </div>
-    </section>
-
     <section class="album section" id="prewedding" aria-labelledby="album-title">
       <img class="orchid orchid--album" src="assets/img/orchid-spray.svg" alt="" aria-hidden="true">
       <div class="container">
@@ -301,13 +338,24 @@
       </div>
     </section>
 
+    <section class="gift section" id="gift" aria-labelledby="gift-title">
+      <div class="container">
+        <div class="section-head section-head--center gift__head" data-reveal>
+          <p class="eyebrow eyebrow--ornament" data-bind="gift.eyebrow">Wedding Gift</p>
+          <h2 class="section-title" id="gift-title" data-bind="gift.title">Hadiah Pernikahan</h2>
+          <p class="gift__message" data-bind="gift.message">Restu dan doa Anda merupakan hadiah yang sangat berarti bagi kami. Namun, jika pemberian tersebut merupakan ungkapan kasih sayang Anda, Anda dapat memberikannya secara elektronik.</p>
+        </div>
+        <div class="gift__cards" id="gift-cards"></div>
+        <p class="sr-only" id="gift-copy-status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
     <section class="rsvp section" id="rsvp" aria-labelledby="rsvp-title">
       <div class="container">
         <div class="rsvp-card" data-reveal>
           <div class="rsvp-card__content">
             <p class="eyebrow">RSVP</p>
             <h2 class="section-title" id="rsvp-title">Konfirmasi Kehadiran</h2>
-            <p class="rsvp-card__deadline">Mohon konfirmasi sebelum <strong data-bind="wedding.rsvpDeadlineDisplay">15 Mei 2026</strong></p>
             <p class="rsvp-card__quote">“Kami tidak sabar untuk merayakan bersama Anda.”</p>
             <p class="rsvp-card__body">Kehadiran Anda akan melengkapi hari kami. Beri tahu kami apakah Anda dapat bergabung di bawah langit Italia.</p>
             <div class="rsvp-card__actions">
@@ -315,7 +363,6 @@
                 <span>Kirim RSVP</span>
                 <svg class="icon" aria-hidden="true"><use href="#icon-arrow"></use></svg>
               </button>
-              <p class="rsvp-card__mode" data-rsvp-mode hidden>Mode demo — balasan disimpan di browser ini.</p>
             </div>
           </div>
           <div class="rsvp-card__media">
@@ -325,6 +372,22 @@
             <p class="rsvp-card__caption script">Dengan cinta, di Danau Como</p>
           </div>
         </div>
+      </div>
+    </section>
+
+    <section class="wishes section" id="wishes" aria-labelledby="wishes-title">
+      <div class="container">
+        <header class="wishes__head section-head section-head--center" data-reveal>
+          <p class="eyebrow eyebrow--ornament" data-bind="wishes.eyebrow">Ucapan &amp; Doa</p>
+          <h2 class="section-title" id="wishes-title" data-bind="wishes.title">Kolom RSVP</h2>
+          <p class="wishes__intro" data-bind="wishes.intro">Doa dan ucapan hangat dari mereka yang turut merayakan hari bahagia kami.</p>
+        </header>
+
+        <div class="wishes__list" id="wishes-list"></div>
+
+        <p class="wishes__empty" id="wishes-empty" data-bind="wishes.empty" hidden>Belum ada ucapan. Jadilah yang pertama mengirimkan doa melalui RSVP.</p>
+
+        <nav class="wishes__pagination" id="wishes-pagination" aria-label="Navigasi halaman ucapan" hidden></nav>
       </div>
     </section>
   </main>
@@ -341,7 +404,10 @@
         <span data-bind="couple.groom">Davide</span>
       </p>
       <p class="footer__date"><span data-bind="wedding.dateShort">13 Juni 2026</span> · <span data-bind="wedding.venueCity">Danau Como, Italia</span></p>
-      <p class="footer__copy">© <span data-year>2026</span> <span data-bind="couple.bride">Alessandra</span> &amp; <span data-bind="couple.groom">Davide</span> · Dibuat dengan cinta untuk hari istimewa kami.</p>
+      <p class="footer__copy">
+        <img class="footer__copy-icon" src="assets/favicon.svg" alt="" aria-hidden="true" width="20" height="20" loading="lazy" decoding="async">
+        <span>Website by <span class="footer__copy-brand">Connvel</span> Team</span>
+      </p>
       <a class="footer__back" href="#home">Kembali ke atas <svg class="icon" aria-hidden="true"><use href="#icon-arrow"></use></svg></a>
     </div>
   </footer>
@@ -357,7 +423,7 @@
 
   <div class="modal" id="rsvp-modal" aria-hidden="true">
     <div class="modal__backdrop" data-modal-close></div>
-    <div class="modal__dialog modal__dialog--rsvp" role="dialog" aria-modal="true" aria-labelledby="rsvp-modal-title" aria-describedby="rsvp-modal-desc">
+    <div class="modal__dialog modal__dialog--rsvp" role="dialog" aria-modal="true" aria-labelledby="rsvp-modal-title">
       <button class="modal__close" type="button" data-modal-close aria-label="Tutup formulir RSVP">
         <svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg>
       </button>
@@ -365,8 +431,6 @@
       <div id="rsvp-form-view">
         <p class="eyebrow">Kami berharap Anda dapat bergabung</p>
         <h2 class="modal__title" id="rsvp-modal-title">Konfirmasi kehadiran</h2>
-        <p class="modal__text" id="rsvp-modal-desc">Mohon sampaikan balasan Anda sebelum <span data-bind="wedding.rsvpDeadlineDisplay">15 Mei 2026</span>.</p>
-        <p class="demo-badge" data-demo-note hidden>Mode demo · Hanya disimpan di browser ini</p>
 
         <form id="rsvp-form" novalidate>
           <div class="form__grid">
@@ -375,29 +439,6 @@
               <input id="rsvp-name" name="name" type="text" autocomplete="name" placeholder="Nama Anda" aria-describedby="error-name">
               <p class="field__error" id="error-name" data-error="name"></p>
             </div>
-            <div class="field" data-field="phone">
-              <label class="field__label" for="rsvp-phone">Nomor WhatsApp</label>
-              <input id="rsvp-phone" name="phone" type="tel" autocomplete="tel" placeholder="+39 000 000 0000" aria-describedby="error-phone">
-              <p class="field__error" id="error-phone" data-error="phone"></p>
-            </div>
-
-            <fieldset class="field field--full field--attendance" data-field="attendance">
-              <legend class="field__label">Apakah Anda akan hadir?</legend>
-              <div class="choice-row">
-                <label class="choice">
-                  <input type="radio" name="attendance" value="accepted">
-                  <span class="choice__dot" aria-hidden="true"></span>
-                  <span>Dengan sukacita, hadir</span>
-                </label>
-                <label class="choice">
-                  <input type="radio" name="attendance" value="declined">
-                  <span class="choice__dot" aria-hidden="true"></span>
-                  <span>Dengan menyesal, tidak hadir</span>
-                </label>
-              </div>
-              <p class="field__error" id="error-attendance" data-error="attendance"></p>
-            </fieldset>
-
             <div class="field" data-field="guests">
               <label class="field__label" for="rsvp-guests">Jumlah tamu</label>
               <select id="rsvp-guests" name="guests">
@@ -413,15 +454,28 @@
               <p class="field__error" id="error-guests" data-error="guests"></p>
             </div>
 
+            <fieldset class="field field--full field--attendance" data-field="attendance">
+              <legend class="field__label">Apakah Anda akan hadir?</legend>
+              <div class="choice-row">
+                <label class="choice">
+                  <input type="radio" name="attendance" value="accepted">
+                  <span class="choice__dot" aria-hidden="true"></span>
+                  <span>Dengan sukacita, hadir</span>
+                </label>
+                <label class="choice">
+                  <input type="radio" name="attendance" value="declined">
+                  <span class="choice__dot" aria-hidden="true"></span>
+                  <span>Mohon Maaf, belum bisa hadir</span>
+                </label>
+              </div>
+              <p class="field__error" id="error-attendance" data-error="attendance"></p>
+            </fieldset>
+
             <div class="field field--full" data-field="message">
               <label class="field__label" for="rsvp-message">Pesan untuk mempelai <span class="field__optional">(opsional)</span></label>
               <textarea id="rsvp-message" name="message" rows="3" placeholder="Sampaikan doa, kenangan, atau sedikit cinta..."></textarea>
             </div>
 
-            <div class="field field--full" data-field="dietary">
-              <label class="field__label" for="rsvp-dietary">Alergi atau kebutuhan makanan <span class="field__optional">(opsional)</span></label>
-              <input id="rsvp-dietary" name="dietary" type="text" placeholder="Vegetarian, bebas gluten, alergi...">
-            </div>
           </div>
 
           <div class="form__footer">
@@ -431,7 +485,6 @@
             </button>
             <p class="form__status" id="rsvp-form-status" role="status" aria-live="polite"></p>
           </div>
-          <p class="form__disclaimer" data-demo-note hidden>Ini formulir demo. Balasan Anda hanya disimpan di browser ini hingga endpoint RSVP terhubung.</p>
         </form>
       </div>
 
@@ -440,7 +493,6 @@
         <p class="eyebrow">Dengan cinta</p>
         <h2 class="modal__title" id="rsvp-success-title" tabindex="-1">Terima kasih, <span data-success-name>sahabat</span>.</h2>
         <p class="success__message" data-success-message></p>
-        <p class="success__demo" data-success-demo hidden></p>
         <button class="btn btn--outline" type="button" data-modal-close>Tutup</button>
       </div>
     </div>

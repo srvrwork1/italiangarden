@@ -5,14 +5,28 @@
  * RSVP BACKEND
  * Paste the URL of any service that accepts a JSON POST request into `rsvp.endpoint`
  * (Google Apps Script web app, Formspree, Make, Supabase Edge Function, etc.).
- * Leave it empty to use the transparent demo mode: replies are saved in this browser only.
+ * Leave it empty to store replies in this browser only, without a backend.
  */
 window.WEDDING_CONFIG = {
   couple: {
     bride: "Alessandra",
     groom: "Davide",
     initials: { bride: "A", groom: "D" },
-    hashtag: "#AmoreSottoIlSole"
+    hashtag: "#AmoreSottoIlSole",
+    brideParents: "Putri dari Bapak Marco Rossi & Ibu Giulia Bianchi",
+    groomParents: "Putra dari Bapak Luigi Conti & Ibu Sofia Romano",
+    brideBirthplace: "Firenze, Italia",
+    groomBirthplace: "Milano, Italia"
+  },
+
+  introduction: {
+    message: "Tanpa mengurangi rasa hormat. Kami mengundang Bapak/Ibu/Saudara/i serta kerabat sekalian untuk menghadiri acara pernikahan kami.",
+    photos: {
+      bride: "https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?auto=format&fit=crop&w=800&h=1000&q=80",
+      brideAlt: "Potret calon mempelai wanita, Alessandra",
+      groom: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=800&h=1000&q=80",
+      groomAlt: "Potret calon mempelai pria, Davide"
+    }
   },
 
   tagline: "Esok yang lebih indah, bersama",
@@ -31,8 +45,7 @@ window.WEDDING_CONFIG = {
     venueName: "Villa del Balbianello",
     venueCity: "Danau Como, Italia",
     venueAddress: "Via Guido Monzino 1, 22016 Lenno CO, Italia",
-    mapUrl: "https://www.google.com/maps/search/?api=1&query=Villa+del+Balbianello",
-    rsvpDeadlineDisplay: "15 Mei 2026"
+    mapUrl: "https://www.google.com/maps/search/?api=1&query=Villa+del+Balbianello"
   },
 
   hero: {
@@ -66,29 +79,31 @@ window.WEDDING_CONFIG = {
   info: [
     {
       icon: "rings",
-      label: "Tanggal",
-      value: "13 Juni 2026",
-      note: "Sabtu, pukul empat sore"
+      label: "Akad Nikah",
+      value: "Sabtu, 13 Juni 2026",
+      note: "Pukul 09.00 – 11.00"
     },
     {
       icon: "pin",
-      label: "Lokasi",
+      label: "Lokasi Akad",
       value: "Villa del Balbianello",
       note: "Via Guido Monzino 1, Lenno · Danau Como",
       href: "https://www.google.com/maps/search/?api=1&query=Villa+del+Balbianello",
       linkLabel: "Buka peta"
     },
     {
-      icon: "heart",
-      label: "Orang Tersayang",
-      value: "Keluarga & Sahabat",
-      note: "Orang-orang yang paling kami cintai di dunia"
+      icon: "plate",
+      label: "Resepsi",
+      value: "Sabtu, 13 Juni 2026",
+      note: "Pukul 18.00 – 22.00"
     },
     {
-      icon: "sunrise",
-      label: "Hari Esok yang Cerah",
-      value: "Awal yang baru",
-      note: "Masa depan kami dimulai di bawah langit Italia"
+      icon: "pin",
+      label: "Lokasi Resepsi",
+      value: "Loggia Villa del Balbianello",
+      note: "Via Guido Monzino 1, Lenno · Danau Como",
+      href: "https://www.google.com/maps/search/?api=1&query=Villa+del+Balbianello+Lenno",
+      linkLabel: "Buka peta"
     }
   ],
 
@@ -158,12 +173,35 @@ window.WEDDING_CONFIG = {
     ]
   },
 
+  gift: {
+    eyebrow: "Wedding Gift",
+    title: "Hadiah Pernikahan",
+    message: "Restu dan doa Anda merupakan hadiah yang sangat berarti bagi kami. Namun, jika pemberian tersebut merupakan ungkapan kasih sayang Anda, Anda dapat memberikannya secara elektronik.",
+    copyLabel: "Salin",
+    copiedLabel: "Tersalin!",
+    accounts: [
+      {
+        bank: "Bank Central Asia (BCA)",
+        number: "1234567890",
+        holder: "Alessandra Rossi"
+      }
+    ]
+  },
+
+  wishes: {
+    eyebrow: "Ucapan & Doa",
+    title: "Kolom RSVP",
+    intro: "Doa dan ucapan hangat dari mereka yang turut merayakan hari bahagia kami.",
+    empty: "Belum ada ucapan. Jadilah yang pertama mengirimkan doa melalui RSVP.",
+    perPage: 10,
+    attendanceOn: "Hadir",
+    attendanceOff: "Doa dari jauh"
+  },
+
   rsvp: {
     endpoint: "",
     method: "POST",
     storageKey: "ad-wedding-rsvp",
-    shortDemo: "Mode demo \u2014 balasan disimpan di browser ini",
-    demoNote: "Undangan ini sedang dalam mode demo. Balasan Anda hanya disimpan di browser ini. Untuk menerima balasan sungguhan, hubungkan endpoint RSVP di assets/js/config.js.",
     successNote: "Balasan Anda telah kami terima dengan penuh cinta.",
     acceptedMessage: "Kami sangat bahagia Anda akan merayakan bersama kami. Tempat telah disiapkan untuk Anda di bawah langit Italia.",
     declinedMessage: "Kami akan sangat merindukan Anda, namun kami bersyukur atas cinta dan doa hangat Anda dari jauh."
