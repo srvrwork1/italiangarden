@@ -137,7 +137,7 @@
     state.page = page;
 
     $$(".nav-item").forEach(function (btn) {
-      const devOnly = btn.dataset.developerOnly;
+      const devOnly = btn.hasAttribute("data-developer-only");
       if (devOnly && !isDev) {
         btn.hidden = true;
       } else {
