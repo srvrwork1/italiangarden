@@ -97,10 +97,7 @@
                 <div class="image-field__preview">
                   <img id="bride-photo-preview" alt="Foto mempelai wanita">
                 </div>
-                <label class="field">
-                  <span>URL foto</span>
-                  <input type="text" id="bride-photo-url" data-preview="bride-photo-preview" placeholder="https://...">
-                </label>
+                <input type="hidden" id="bride-photo-url" data-preview="bride-photo-preview">
                 <div class="image-field__row">
                   <label class="field">
                     <span>Alt foto</span>
@@ -132,10 +129,7 @@
                 <div class="image-field__preview">
                   <img id="groom-photo-preview" alt="Foto mempelai pria">
                 </div>
-                <label class="field">
-                  <span>URL foto</span>
-                  <input type="text" id="groom-photo-url" data-preview="groom-photo-preview" placeholder="https://...">
-                </label>
+                <input type="hidden" id="groom-photo-url" data-preview="groom-photo-preview">
                 <div class="image-field__row">
                   <label class="field">
                     <span>Alt foto</span>
@@ -203,10 +197,7 @@
               <div class="image-field__preview image-field__preview--wide">
                 <img id="hero-photo-preview" alt="Foto header">
               </div>
-              <label class="field">
-                <span>URL foto</span>
-                <input type="text" id="hero-photo-url" data-preview="hero-photo-preview" placeholder="https://...">
-              </label>
+              <input type="hidden" id="hero-photo-url" data-preview="hero-photo-preview">
               <div class="image-field__row">
                 <label class="field">
                   <span>Alt foto</span>
@@ -227,10 +218,7 @@
                 <div class="image-field__preview">
                   <img id="story-main-preview" alt="Foto utama kisah">
                 </div>
-                <label class="field">
-                  <span>URL foto utama</span>
-                  <input type="text" id="story-main-url" data-preview="story-main-preview" placeholder="https://...">
-                </label>
+                <input type="hidden" id="story-main-url" data-preview="story-main-preview">
                 <div class="image-field__row">
                   <label class="field">
                     <span>Alt foto utama</span>
@@ -247,10 +235,7 @@
                 <div class="image-field__preview">
                   <img id="story-detail-preview" alt="Foto detail kisah">
                 </div>
-                <label class="field">
-                  <span>URL foto detail</span>
-                  <input type="text" id="story-detail-url" data-preview="story-detail-preview" placeholder="https://...">
-                </label>
+                <input type="hidden" id="story-detail-url" data-preview="story-detail-preview">
                 <div class="image-field__row">
                   <label class="field">
                     <span>Alt foto detail</span>
@@ -269,21 +254,6 @@
             <div class="card__head">
               <h3 class="card__title">Foto Album Prewedding</h3>
               <button type="button" class="btn btn--ghost btn--sm" id="album-add">+ Tambah Foto</button>
-            </div>
-            <div class="stack" id="album-list"></div>
-          </article>
-        </section>
-
-        <!-- KELOLA FOTO -->
-        <section class="panel" data-panel="photos" hidden>
-          <div class="panel__intro">
-            <h2>Unggah Foto</h2>
-            <p>Pilih foto dari galeri untuk diupload. Setiap foto akan di-resize otomatis ke ukuran bingkai 440x560.</p>
-          </div>
-
-          <article class="card">
-            <div class="card__head">
-              <h3 class="card__title">Album Foto</h3>
             </div>
             <div class="stack" id="album-list"></div>
           </article>

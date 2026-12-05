@@ -1,18 +1,35 @@
 "use strict";
 
-const kv = require('@vercel/kv');
+const auth = require("../lib/auth");
+const { readBody } = require("../lib/http");
 
 module.exports = async (req, res) => {
-  const { username, password } = req.body;
+  if (req.method !== "POST") {
+    return res.status(405).json({ ok: false, error: "Metode tidak diizinkan." });
+  }
+
+  let body;
+  try {
+    body = await readBody(req);
+  } catch (error) {
+    return res.status(400).json({ ok: false, error: error.message });
+  }
+
+  const username = String(body.username || "").trim().toLowerCase();
+  const password = String(body.password || "");
   if (!username || !password) {
     return res.status(400).json({ ok: false, error: "Username dan password wajib diisi." });
   }
-  const user = await kv.get(`user:${username}`);
-  if (!user || user.password !== password) {
+
+  const data = await auth.getUsers();
+  const user = (data.users || []).find(function (item) {
+    return item.username === username;
+  });
+
+  if (!user || !auth.verifyPassword(password, user)) {
     return res.status(401).json({ ok: false, error: "Username atau password salah." });
   }
-  const token = require('crypto').randomUUID();
-  await kv.set(`session:${token}`, { username: user.username, role: user.role });
-  res.setHeader('Set-Cookie', `wedding_session=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400`);
-  res.json({ ok: true, user: { username: user.username, role: user.role } });
+
+  auth.setSessionCookie(req, res, user);
+  res.status(200).json({ ok: true, user: auth.publicUser(user) });
 };

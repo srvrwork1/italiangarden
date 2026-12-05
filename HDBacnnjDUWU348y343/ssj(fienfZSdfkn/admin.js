@@ -31,14 +31,13 @@
   };
 
   function api(url, options = {}) {
-    // Vercel akan merouter /api/... ke fungsi di folder api/
-    return fetch(`/api${url}`, {
+    return fetch(url, {
       method: options.method || 'GET',
       headers: {
         'Content-Type': 'application/json',
         ...(options.headers || {})
       },
-      body: options.body ? JSON.stringify(opts.body) : undefined,
+      body: options.body ? JSON.stringify(options.body) : undefined,
     }).then(async (resp) => {
       const data = await resp.json();
       if (!resp.ok) {
@@ -842,7 +841,13 @@
       setStatus("Meresize...", "loading");
       try {
         const dataURL = await resizeImageToFrame(file);
-        if (state.album[index]) state.album[index].src = dataURL;
+        setStatus("Mengunggah foto...", "loading");
+        const result = await api("/api/upload", {
+          method: "POST",
+          body: { filename: file.name || "album-" + index + ".jpg", data: dataURL }
+        });
+        if (!result || !result.url) throw new Error("Unggah gagal.");
+        if (state.album[index]) state.album[index].src = result.url;
         renderAlbum();
         setStatus("Foto diunggah", "success");
       } catch (error) {
@@ -902,12 +907,9 @@
   async function init() {
     initNavigation();
     initDelegatedEvents();
+    $("#login-form").addEventListener("submit", handleLogin);
+    $("#logout").addEventListener("click", handleLogout);
     await bootstrap();
-    // Attach login/logout listeners for client dashboard
-    if (!state.user || state.user.role === "client") {
-      $("#login-form").addEventListener("submit", handleLogin);
-      $("#logout").addEventListener("click", handleLogout);
-    }
   }
 
   async function bootstrap() {
@@ -987,10 +989,6 @@
     state.config = null;
     showLogin();
   }
-
-  // Bind event listener
-  $("#login-form").addEventListener("submit", handleLogin);
-  $("#logout").addEventListener("click", handleLogout);
 
   // End of script
 })();

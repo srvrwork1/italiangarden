@@ -4,7 +4,6 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const vm = require("vm");
 
 const ROOT = __dirname;
 const DASH_DIR_NAME = "ssj(fienfZSdfkn";
@@ -216,11 +215,8 @@ function ensureDeveloper() {
 }
 
 function loadDefaults() {
-  const code = fs.readFileSync(path.join(ROOT, "assets", "js", "config.js"), "utf8");
-  const sandbox = { window: {} };
-  vm.createContext(sandbox);
-  vm.runInContext(code, sandbox);
-  return JSON.parse(JSON.stringify(sandbox.window.WEDDING_CONFIG || {}));
+  const loaded = require(path.join(ROOT, "assets", "js", "config.js"));
+  return JSON.parse(JSON.stringify(loaded || {}));
 }
 
 function isPlainObject(value) {
@@ -367,6 +363,17 @@ async function handleUpload(req, res) {
 
 async function handleApi(req, res, pathname) {
   const method = req.method;
+
+  if (pathname === "/api/client-config") {
+    if (method !== "GET" && method !== "HEAD") {
+      sendJson(res, 405, { ok: false, error: "Metode tidak diizinkan." });
+      return true;
+    }
+    send(res, 200, "window.WEDDING_CONFIG = " + JSON.stringify(getPublicConfig(), null, 2) + ";\n", {
+      "Content-Type": MIME[".js"]
+    });
+    return true;
+  }
 
   if (pathname === "/api/login") {
     if (method !== "POST") {

@@ -7,7 +7,14 @@
  * (Google Apps Script web app, Formspree, Make, Supabase Edge Function, etc.).
  * Leave it empty to store replies in this browser only, without a backend.
  */
-window.WEDDING_CONFIG = {
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory();
+  } else {
+    root.WEDDING_CONFIG = factory();
+  }
+})(typeof self !== "undefined" ? self : this, function () {
+  return {
   couple: {
     bride: "Alessandra",
     groom: "Davide",
@@ -206,4 +213,5 @@ window.WEDDING_CONFIG = {
     acceptedMessage: "Kami sangat bahagia Anda akan merayakan bersama kami. Tempat telah disiapkan untuk Anda di bawah langit Italia.",
     declinedMessage: "Kami akan sangat merindukan Anda, namun kami bersyukur atas cinta dan doa hangat Anda dari jauh."
   }
-};
+  };
+});

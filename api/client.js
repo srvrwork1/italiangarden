@@ -1,52 +1,114 @@
 "use strict";
 
+const crypto = require("crypto");
+const auth = require("../lib/auth");
+const { readBody } = require("../lib/http");
+
+function findClient(store) {
+  return (store.users || []).find(function (item) {
+    return item.role === "client";
+  }) || null;
+}
+
 module.exports = async (req, res) => {
-  const cookie = req.headers.cookie || '';
-  const match = cookie.match(/wedding_session=([^;]+)/);
-  if (!match) return res.status(401).json({ ok: false, error: "Login dulu" });
-  const kv = require('@vercel/kv');
-  const user = await kv.get(`user:${match[1]}`);
-  if (!user || user.role !== 'developer') {
-    return res.status(403).json({ ok: false, error: "Hanya developer yang bisa akses." });
+  const actor = await auth.requireUser(req, res, "developer");
+  if (!actor) return;
+
+  const store = await auth.getUsers();
+  const client = findClient(store);
+
+  if (req.method === "GET") {
+    return res.status(200).json({ ok: true, client: client ? auth.publicUser(client) : null });
   }
 
-  if (req.method === 'GET') {
-    const client = await kv.get(`client:current`) || null;
-    res.json({ ok: true, client: client ? { id: client.id, name: client.name, username: client.username } : null });
-    return;
+  if (req.method === "POST") {
+    if (client) {
+      return res.status(409).json({ ok: false, error: "Client sudah ada. Maksimal satu akun client." });
+    }
+    let body;
+    try {
+      body = await readBody(req);
+    } catch (error) {
+      return res.status(400).json({ ok: false, error: error.message });
+    }
+    const name = String(body.name || "").trim().slice(0, 80);
+    const username = String(body.username || "").trim().toLowerCase();
+    const password = String(body.password || "");
+    if (name.length < 2) {
+      return res.status(400).json({ ok: false, error: "Nama client minimal 2 karakter." });
+    }
+    if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
+      return res.status(400).json({
+        ok: false,
+        error: "Username 3-32 karakter, hanya huruf, angka, titik, garis bawah, atau strip."
+      });
+    }
+    if (store.users.some(function (item) { return item.username === username; })) {
+      return res.status(409).json({ ok: false, error: "Username sudah digunakan." });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ ok: false, error: "Password client minimal 6 karakter." });
+    }
+    const created = Object.assign(
+      {
+        id: crypto.randomUUID(),
+        username: username,
+        name: name,
+        role: "client",
+        createdAt: new Date().toISOString()
+      },
+      auth.hashPassword(password)
+    );
+    store.users.push(created);
+    await auth.saveUsers(store);
+    return res.status(201).json({ ok: true, client: auth.publicUser(created) });
   }
 
-  if (req.method === 'POST') {
-    // cek sudah ada
-    const existing = await kv.get(`client:current`);
-    if (existing) return res.status(409).json({ ok: false, error: "Client sudah ada. Maksimal satu akun client." });
-    const { name, username, password } = req.body;
-    if (!name || !username || !password) return res.status(400).json({ ok: false, error: "Lengkapi data" });
-    const hashed = { password: password }; // di sini seharusnya hash, tapi buat cepat dipakai langsung
-    const client = { id: require('crypto').randomUUID(), name, username, role: 'client', createdAt: new Date().toISOString(), ...hashed };
-    await kv.set(`client:current`, client);
-    res.status(201).json({ ok: true, client: { id: client.id, name: client.name, username: client.username } });
-    return;
+  if (req.method === "PUT") {
+    if (!client) {
+      return res.status(404).json({ ok: false, error: "Belum ada client yang dapat diperbarui." });
+    }
+    let body;
+    try {
+      body = await readBody(req);
+    } catch (error) {
+      return res.status(400).json({ ok: false, error: error.message });
+    }
+    const name = body.name !== undefined ? String(body.name).trim().slice(0, 80) : client.name;
+    const username = body.username !== undefined ? String(body.username).trim().toLowerCase() : client.username;
+    const password = body.password !== undefined ? String(body.password) : "";
+
+    if (name.length < 2) {
+      return res.status(400).json({ ok: false, error: "Nama client minimal 2 karakter." });
+    }
+    if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
+      return res.status(400).json({
+        ok: false,
+        error: "Username 3-32 karakter, hanya huruf, angka, titik, garis bawah, atau strip."
+      });
+    }
+    if (store.users.some(function (item) { return item.username === username && item.id !== client.id; })) {
+      return res.status(409).json({ ok: false, error: "Username sudah digunakan." });
+    }
+    if (password && password.length < 6) {
+      return res.status(400).json({ ok: false, error: "Password client minimal 6 karakter." });
+    }
+
+    client.name = name;
+    client.username = username;
+    if (password) Object.assign(client, auth.hashPassword(password));
+    await auth.saveUsers(store);
+    return res.status(200).json({ ok: true, client: auth.publicUser(client) });
   }
 
-  if (req.method === 'PUT') {
-    const { name, username, password } = req.body;
-    const client = await kv.get(`client:current`);
-    if (!client) return res.status(404).json({ ok: false, error: "Belum ada client" });
-    if (name) client.name = name;
-    if (username) client.username = username;
-    if (password) client.password = password; // implement hash kalau mau
-    await kv.set(`client:current`, client);
-    // kalau password/diubah, boleh invalidate sesi client lama
-    res.json({ ok: true, client: { id: client.id, name: client.name, username: client.username } });
-    return;
+  if (req.method === "DELETE") {
+    if (!client) {
+      return res.status(404).json({ ok: false, error: "Belum ada client." });
+    }
+    store.users = store.users.filter(function (item) { return item.id !== client.id; });
+    await auth.saveUsers(store);
+    return res.status(200).json({ ok: true });
   }
 
-  if (req.method === 'DELETE') {
-    await kv.del(`client:current`);
-    res.json({ ok: true });
-    return;
-  }
-
-  res.status(405).json({ ok: false, error: "Metode tidak diizinkan" });
+  res.status(405).json({ ok: false, error: "Metode tidak diizinkan." });
 };
