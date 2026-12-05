@@ -20,7 +20,9 @@ const FILES = {
 };
 
 const PORT = Number(process.env.PORT) || 3000;
-const MAX_BODY = 10 * 1024 * 1024;
+const MAX_BODY = 20 * 1024 * 1024;
+const IMAGE_MAX = 8 * 1024 * 1024;
+const AUDIO_MAX = 10 * 1024 * 1024;
 const SESSION_COOKIE = "wedding_session";
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
@@ -38,6 +40,14 @@ const MIME = {
   ".webp": "image/webp",
   ".gif": "image/gif",
   ".ico": "image/x-icon",
+  ".mp3": "audio/mpeg",
+  ".m4a": "audio/mp4",
+  ".ogg": "audio/ogg",
+  ".oga": "audio/ogg",
+  ".wav": "audio/wav",
+  ".aac": "audio/aac",
+  ".webm": "audio/webm",
+  ".flac": "audio/flac",
   ".woff": "font/woff",
   ".woff2": "font/woff2",
   ".txt": "text/plain; charset=utf-8"
@@ -327,9 +337,9 @@ function token() {
 
 async function handleUpload(req, res) {
   const body = await readBody(req);
-  const match = /^data:(image\/[a-z0-9.+-]+);base64,(.+)$/i.exec(String(body.data || ""));
+  const match = /^data:((?:image|audio)\/[a-z0-9.+-]+);base64,(.+)$/i.exec(String(body.data || ""));
   if (!match) {
-    sendJson(res, 400, { ok: false, error: "Format gambar tidak valid." });
+    sendJson(res, 400, { ok: false, error: "Format file tidak valid." });
     return;
   }
   const mime = match[1].toLowerCase();
@@ -339,23 +349,42 @@ async function handleUpload(req, res) {
     "image/jpg": "jpg",
     "image/webp": "webp",
     "image/gif": "gif",
-    "image/svg+xml": "svg"
+    "image/svg+xml": "svg",
+    "audio/mpeg": "mp3",
+    "audio/mp3": "mp3",
+    "audio/mp4": "m4a",
+    "audio/x-m4a": "m4a",
+    "audio/m4a": "m4a",
+    "audio/ogg": "ogg",
+    "audio/oga": "ogg",
+    "audio/wav": "wav",
+    "audio/wave": "wav",
+    "audio/x-wav": "wav",
+    "audio/aac": "aac",
+    "audio/webm": "webm",
+    "audio/flac": "flac",
+    "audio/x-flac": "flac"
   };
   const ext = extensions[mime];
   if (!ext) {
-    sendJson(res, 400, { ok: false, error: "Tipe gambar tidak didukung." });
+    sendJson(res, 400, { ok: false, error: "Tipe file tidak didukung." });
     return;
   }
+  const isAudio = mime.indexOf("audio/") === 0;
   const buffer = Buffer.from(match[2], "base64");
-  if (buffer.length > 8 * 1024 * 1024) {
-    sendJson(res, 400, { ok: false, error: "Ukuran gambar maksimal 8 MB." });
+  const maxSize = isAudio ? AUDIO_MAX : IMAGE_MAX;
+  if (buffer.length > maxSize) {
+    sendJson(res, 400, {
+      ok: false,
+      error: isAudio ? "Ukuran audio maksimal 10 MB." : "Ukuran gambar maksimal 8 MB."
+    });
     return;
   }
-  const rawName = String(body.filename || "gambar")
+  const rawName = String(body.filename || "file")
     .replace(/\.[^.]+$/, "")
     .replace(/[^a-z0-9._-]+/gi, "-")
     .replace(/^-+|-+$/g, "")
-    .slice(0, 40) || "gambar";
+    .slice(0, 40) || "file";
   const filename = Date.now() + "-" + crypto.randomBytes(4).toString("hex") + "-" + rawName + "." + ext;
   fs.writeFileSync(path.join(UPLOAD_DIR, filename), buffer);
   sendJson(res, 200, { ok: true, url: "/uploads/" + encodeURIComponent(filename) });

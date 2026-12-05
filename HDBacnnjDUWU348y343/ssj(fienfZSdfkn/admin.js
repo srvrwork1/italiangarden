@@ -14,6 +14,7 @@
     photos: "Foto",
     story: "Kisah Kami",
     gift: "Wedding Gift",
+    music: "Musik Latar",
     rsvp: "Kolom RSVP",
     guests: "Tamu Undangan",
     client: "Kelola Client"
@@ -25,6 +26,7 @@
     photos: true,
     story: true,
     gift: true,
+    music: true,
     rsvp: true,
     client: true
   };
@@ -135,6 +137,7 @@
     if (!PAGE_TITLES[page]) page = "couple";
     if (!isDev && DEV_PAGES[page]) page = "guests";
     state.page = page;
+    if (page !== "music") stopMusicPreview();
 
     $$(".nav-item").forEach(function (btn) {
       const devOnly = btn.hasAttribute("data-developer-only");
@@ -208,6 +211,19 @@
     setVal("gift-eyebrow", gift.eyebrow);
     setVal("gift-title", gift.title);
     setVal("gift-message", gift.message);
+
+    const music = c.music || {};
+    const musicEnabledEl = $("#music-enabled");
+    if (musicEnabledEl) musicEnabledEl.checked = music.enabled !== false;
+    setVal("music-src", music.src);
+    setVal("music-title", music.title);
+    const musicVolume = Number(music.volume);
+    setVal(
+      "music-volume",
+      isFinite(musicVolume) ? Math.round(Math.max(0, Math.min(1, musicVolume)) * 100) : 60
+    );
+    const musicAutoplayEl = $("#music-autoplay");
+    if (musicAutoplayEl) musicAutoplayEl.checked = music.autoplay !== false;
 
     state.album = JSON.parse(JSON.stringify((c.prewedding && c.prewedding.photos) || []));
     state.giftAccounts = JSON.parse(JSON.stringify(gift.accounts || []));
@@ -393,6 +409,17 @@
     c.gift.message = val("gift-message");
     c.gift.accounts = state.giftAccounts;
 
+    c.music = c.music || {};
+    const musicEnabledEl = $("#music-enabled");
+    c.music.enabled = musicEnabledEl ? musicEnabledEl.checked : true;
+    c.music.src = val("music-src");
+    c.music.title = val("music-title");
+    const musicVolumeRaw = val("music-volume");
+    const musicVolume = musicVolumeRaw === "" ? NaN : Number(musicVolumeRaw);
+    c.music.volume = isFinite(musicVolume) ? Math.max(0, Math.min(1, musicVolume / 100)) : 0.6;
+    const musicAutoplayEl = $("#music-autoplay");
+    c.music.autoplay = musicAutoplayEl ? musicAutoplayEl.checked : true;
+
     return c;
   }
 
@@ -414,6 +441,17 @@
       if (wedding.mapUrl) info[3].href = wedding.mapUrl;
     }
     c.info = info;
+  }
+
+  async function loadConfig() {
+    try {
+      const result = await api("/api/config");
+      state.config = (result && result.config) || {};
+    } catch (error) {
+      state.config = {};
+      setStatus(error.message, "error");
+    }
+    populateConfig();
   }
 
   async function saveConfig() {
@@ -439,13 +477,113 @@
     });
   }
 
-  async function uploadFile(file) {
-    if (!file) throw new Error("Pilih file gambar terlebih dahulu.");
-    if (!/^image\//.test(file.type)) throw new Error("File harus berupa gambar.");
-    const data = await readAsDataURL(file);
+  let uploadModePromise = null;
+
+  function getUploadMode() {
+    if (!uploadModePromise) {
+      uploadModePromise = api("/api/upload-token").then(function (result) {
+        return result && result.mode ? result.mode : "none";
+      }).catch(function () {
+        return "none";
+      });
+    }
+    return uploadModePromise;
+  }
+
+  function isLocalUpload() {
+    return /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(window.location.hostname);
+  }
+
+  function safeFileName(name, fallback) {
+    const text = String(name || "").trim();
+    const dot = text.lastIndexOf(".");
+    const rawBase = dot > 0 ? text.slice(0, dot) : text;
+    const base = rawBase.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+    const ext = dot > 0 ? text.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]+/g, "") : "";
+    if (base) return ext ? base + "." + ext : base;
+    return fallback || "file";
+  }
+
+  function fileContentType(file) {
+    if (file.type) return file.type;
+    const match = /\.([a-z0-9]+)$/i.exec(String(file.name || ""));
+    const ext = match ? match[1].toLowerCase() : "";
+    return {
+      mp3: "audio/mpeg",
+      m4a: "audio/mp4",
+      ogg: "audio/ogg",
+      oga: "audio/ogg",
+      wav: "audio/wav",
+      wave: "audio/wav",
+      aac: "audio/aac",
+      webm: "audio/webm",
+      flac: "audio/flac",
+      png: "image/png",
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      webp: "image/webp",
+      gif: "image/gif",
+      svg: "image/svg+xml"
+    }[ext] || "";
+  }
+
+  async function uploadViaClient(file, kind) {
+    const lib = window.VercelBlob;
+    if (!lib || isLocalUpload()) return null;
+
+    const mode = await getUploadMode();
+    if (mode === "none") {
+      throw new Error("Unggah file besar belum aktif. Hubungkan Blob store ke project Vercel.");
+    }
+
+    const folder = kind === "music" ? "music/" : "uploads/";
+    const fallback = kind === "music" ? "lagu.mp3" : "gambar.jpg";
+    const pathname = folder + Date.now() + "-" + safeFileName(file.name, fallback);
+    const options = {
+      access: "public",
+      handleUploadUrl: "/api/upload-token",
+      clientPayload: JSON.stringify({ kind: kind }),
+      multipart: file.size > 4 * 1024 * 1024,
+      contentType: fileContentType(file) || undefined
+    };
+
+    let blob;
+    if (mode === "presigned" && typeof lib.uploadPresigned === "function") {
+      blob = await lib.uploadPresigned(pathname, file, options);
+    } else if (mode === "token" && typeof lib.upload === "function") {
+      blob = await lib.upload(pathname, file, options);
+    } else {
+      throw new Error("Metode unggah tidak tersedia. Muat ulang halaman.");
+    }
+
+    if (!blob || !blob.url) throw new Error("Unggah gagal.");
+    return blob.url;
+  }
+
+  async function uploadToServer(file) {
+    let data = await readAsDataURL(file);
+    const type = fileContentType(file);
+    if (type && /^data:[^,]*;base64,/i.test(data)) {
+      data = data.replace(/^data:[^,]*;base64,/i, "data:" + type + ";base64,");
+    }
     const result = await api("/api/upload", { method: "POST", body: { filename: file.name, data: data } });
     if (!result || !result.url) throw new Error("Unggah gagal.");
     return result.url;
+  }
+
+  async function uploadMedia(file, kind) {
+    const url = await uploadViaClient(file, kind);
+    if (url) return url;
+    if (!isLocalUpload() && file.size > 4 * 1024 * 1024) {
+      throw new Error("Unggah file besar belum aktif. Hubungkan Blob store ke project Vercel.");
+    }
+    return uploadToServer(file);
+  }
+
+  async function uploadFile(file) {
+    if (!file) throw new Error("Pilih file gambar terlebih dahulu.");
+    if (!/^image\//.test(fileContentType(file))) throw new Error("File harus berupa gambar.");
+    return uploadMedia(file, "image");
   }
 
   async function handleImageFile(input) {
@@ -459,6 +597,73 @@
       const preview = document.getElementById(input.dataset.preview);
       if (preview) preview.src = url;
       setStatus("Foto diunggah", "success");
+    } catch (error) {
+      setStatus(error.message, "error");
+    }
+    input.value = "";
+  }
+
+  let musicPreview = null;
+
+  function stopMusicPreview() {
+    if (!musicPreview) return;
+    try { musicPreview.pause(); } catch (error) { /* ignore */ }
+    musicPreview = null;
+  }
+
+  function testMusic() {
+    if (musicPreview) {
+      stopMusicPreview();
+      setStatus("Pratinjau musik dihentikan", "success");
+      return;
+    }
+    const src = val("music-src");
+    if (!src) {
+      setStatus("Unggah file lagu terlebih dahulu.", "error");
+      return;
+    }
+    const audio = new Audio(src);
+    audio.loop = true;
+    const volumeRaw = val("music-volume");
+    const volumeValue = volumeRaw === "" ? NaN : Number(volumeRaw);
+    audio.volume = isFinite(volumeValue) ? Math.max(0, Math.min(1, volumeValue / 100)) : 0.6;
+    const playPromise = audio.play();
+    if (playPromise && playPromise.catch) {
+      playPromise.catch(function () {
+        setStatus("Lagu tidak dapat diputar. Coba unggah ulang file lagu.", "error");
+        if (musicPreview === audio) musicPreview = null;
+      });
+    }
+    musicPreview = audio;
+    setStatus("Memutar pratinjau...", "loading");
+  }
+
+  function clearMusic() {
+    stopMusicPreview();
+    setVal("music-src", "");
+    const fileInput = $("#music-file");
+    if (fileInput) fileInput.value = "";
+    setStatus("Lagu dihapus. Simpan perubahan untuk menerapkan.", "success");
+  }
+
+  async function handleMusicFile(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    if (!/^audio\//.test(fileContentType(file))) {
+      setStatus("File harus berupa audio.", "error");
+      input.value = "";
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setStatus("Ukuran audio maksimal 10 MB.", "error");
+      input.value = "";
+      return;
+    }
+    setStatus("Mengunggah lagu...", "loading");
+    try {
+      const url = await uploadMedia(file, "music");
+      setVal("music-src", url);
+      setStatus("Lagu diunggah", "success");
     } catch (error) {
       setStatus(error.message, "error");
     }
@@ -723,6 +928,11 @@
     $("#guest-add").addEventListener("click", addGuest);
     $("#rsvp-edit-save").addEventListener("click", saveRsvpEdit);
     $("#guest-edit-save").addEventListener("click", saveGuestEdit);
+    $("#music-test").addEventListener("click", testMusic);
+    $("#music-clear").addEventListener("click", clearMusic);
+    $("#music-file").addEventListener("change", function () {
+      handleMusicFile(this);
+    });
   }
 
   async function loadClient() {

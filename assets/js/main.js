@@ -935,13 +935,34 @@
   }
 
   var music = (function () {
-    var ctx = null;
-    var master = null;
-    var playing = false;
-    var timer = null;
-    var nextTime = 0;
-    var step = 0;
-    var fadeTimer = null;
+    var ambientCtx = null;
+    var ambientMaster = null;
+    var ambientPlaying = false;
+    var ambientTimer = null;
+    var ambientNextTime = 0;
+    var ambientStep = 0;
+    var ambientFade = null;
+
+    var conf = cfg.music || {};
+    var enabled = conf.enabled !== false;
+    var autoplay = conf.autoplay !== false;
+    var src = typeof conf.src === "string" ? conf.src.trim() : "";
+    var title = typeof conf.title === "string" ? conf.title.trim() : "";
+    var useFile = enabled && src !== "";
+    var volume = Number(conf.volume);
+    if (!isFinite(volume)) volume = 0.6;
+    volume = Math.max(0, Math.min(1, volume));
+
+    var STORAGE_KEY = "wedding-music-muted";
+    var muted = false;
+    try {
+      muted = window.localStorage.getItem(STORAGE_KEY) === "1";
+    } catch (error) {
+      muted = false;
+    }
+
+    var audio = null;
+    var fileStarted = false;
 
     var chords = [
       [50, 57, 62, 66],
@@ -955,52 +976,60 @@
     ];
     var pattern = [0, 2, 1, 3, 2, 1, 3, 2];
 
+    function persistMute() {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, muted ? "1" : "0");
+      } catch (error) {
+        /* ignore */
+      }
+    }
+
     function midiToFrequency(note) {
       return 440 * Math.pow(2, (note - 69) / 12);
     }
 
-    function build() {
+    function buildAmbient() {
       var AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) return false;
 
       try {
-        ctx = new AudioContextClass();
+        ambientCtx = new AudioContextClass();
       } catch (error) {
         return false;
       }
 
-      master = ctx.createGain();
-      master.gain.value = 0.0001;
+      ambientMaster = ambientCtx.createGain();
+      ambientMaster.gain.value = 0.0001;
 
-      var filter = ctx.createBiquadFilter();
+      var filter = ambientCtx.createBiquadFilter();
       filter.type = "lowpass";
       filter.frequency.value = 2000;
       filter.Q.value = 0.3;
 
-      master.connect(filter);
-      filter.connect(ctx.destination);
+      ambientMaster.connect(filter);
+      filter.connect(ambientCtx.destination);
 
-      var delayNode = ctx.createDelay(1.2);
+      var delayNode = ambientCtx.createDelay(1.2);
       delayNode.delayTime.value = 0.4;
-      var feedback = ctx.createGain();
+      var feedback = ambientCtx.createGain();
       feedback.gain.value = 0.3;
-      var wet = ctx.createGain();
+      var wet = ambientCtx.createGain();
       wet.gain.value = 0.16;
 
-      master.connect(delayNode);
+      ambientMaster.connect(delayNode);
       delayNode.connect(feedback);
       feedback.connect(delayNode);
       delayNode.connect(wet);
-      wet.connect(ctx.destination);
+      wet.connect(ambientCtx.destination);
 
       return true;
     }
 
-    function playNote(frequency, time, duration, gain, type) {
-      if (!ctx) return;
+    function playAmbientNote(frequency, time, duration, gain, type) {
+      if (!ambientCtx) return;
 
-      var oscillator = ctx.createOscillator();
-      var envelope = ctx.createGain();
+      var oscillator = ambientCtx.createOscillator();
+      var envelope = ambientCtx.createGain();
       oscillator.type = type || "sine";
       oscillator.frequency.setValueAtTime(frequency, time);
 
@@ -1008,98 +1037,203 @@
       envelope.gain.linearRampToValueAtTime(gain, time + 0.12);
       envelope.gain.exponentialRampToValueAtTime(0.0001, time + duration);
       oscillator.connect(envelope);
-      envelope.connect(master);
+      envelope.connect(ambientMaster);
       oscillator.start(time);
       oscillator.stop(time + duration + 0.05);
 
-      var harmonic = ctx.createOscillator();
-      var harmonicGain = ctx.createGain();
+      var harmonic = ambientCtx.createOscillator();
+      var harmonicGain = ambientCtx.createGain();
       harmonic.type = "triangle";
       harmonic.frequency.setValueAtTime(frequency * 2.003, time);
       harmonicGain.gain.setValueAtTime(0.0001, time);
       harmonicGain.gain.linearRampToValueAtTime(gain * 0.16, time + 0.1);
       harmonicGain.gain.exponentialRampToValueAtTime(0.0001, time + duration * 0.85);
       harmonic.connect(harmonicGain);
-      harmonicGain.connect(master);
+      harmonicGain.connect(ambientMaster);
       harmonic.start(time);
       harmonic.stop(time + duration + 0.05);
     }
 
-    function schedule() {
-      if (!playing || !ctx) return;
+    function scheduleAmbient() {
+      if (!ambientPlaying || !ambientCtx) return;
 
-      while (nextTime < ctx.currentTime + 0.75) {
-        var chord = chords[Math.floor(step / 8) % chords.length];
-        var position = step % 8;
+      while (ambientNextTime < ambientCtx.currentTime + 0.75) {
+        var chord = chords[Math.floor(ambientStep / 8) % chords.length];
+        var position = ambientStep % 8;
 
         if (position === 0) {
-          playNote(midiToFrequency(chord[0] - 12), nextTime, 3.4, 0.05, "sine");
+          playAmbientNote(midiToFrequency(chord[0] - 12), ambientNextTime, 3.4, 0.05, "sine");
         }
 
         var note = chord[pattern[position]];
         var octave = position === 3 || position === 7 ? 12 : 0;
-        playNote(midiToFrequency(note + octave), nextTime, 2.6, 0.032, "sine");
+        playAmbientNote(midiToFrequency(note + octave), ambientNextTime, 2.6, 0.032, "sine");
 
         if (position === 2 || position === 6) {
-          playNote(midiToFrequency(chord[2] + 12), nextTime + 0.02, 2.3, 0.016, "triangle");
+          playAmbientNote(midiToFrequency(chord[2] + 12), ambientNextTime + 0.02, 2.3, 0.016, "triangle");
         }
 
-        nextTime += 0.46;
-        step += 1;
+        ambientNextTime += 0.46;
+        ambientStep += 1;
       }
     }
 
-    async function start() {
-      if (!ctx && !build()) return false;
-      if (fadeTimer) {
-        window.clearTimeout(fadeTimer);
-        fadeTimer = null;
+    async function startAmbient() {
+      if (!ambientCtx && !buildAmbient()) return false;
+      if (ambientFade) {
+        window.clearTimeout(ambientFade);
+        ambientFade = null;
       }
 
       try {
-        await ctx.resume();
+        await ambientCtx.resume();
       } catch (error) {
         return false;
       }
 
-      master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), ctx.currentTime);
-      master.gain.exponentialRampToValueAtTime(0.72, ctx.currentTime + 1.4);
+      ambientMaster.gain.cancelScheduledValues(ambientCtx.currentTime);
+      ambientMaster.gain.setValueAtTime(Math.max(ambientMaster.gain.value, 0.0001), ambientCtx.currentTime);
+      ambientMaster.gain.exponentialRampToValueAtTime(
+        Math.max(0.72 * volume, 0.0002),
+        ambientCtx.currentTime + 1.4
+      );
 
-      playing = true;
-      step = 0;
-      nextTime = ctx.currentTime + 0.12;
-      schedule();
+      ambientPlaying = true;
+      ambientStep = 0;
+      ambientNextTime = ambientCtx.currentTime + 0.12;
+      scheduleAmbient();
 
-      window.clearInterval(timer);
-      timer = window.setInterval(schedule, 220);
+      window.clearInterval(ambientTimer);
+      ambientTimer = window.setInterval(scheduleAmbient, 220);
       return true;
     }
 
-    function stop() {
-      if (!ctx) return;
-      playing = false;
-      window.clearInterval(timer);
-      timer = null;
+    function stopAmbient() {
+      if (!ambientCtx) return;
+      ambientPlaying = false;
+      window.clearInterval(ambientTimer);
+      ambientTimer = null;
 
-      master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), ctx.currentTime);
-      master.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.8);
+      ambientMaster.gain.cancelScheduledValues(ambientCtx.currentTime);
+      ambientMaster.gain.setValueAtTime(Math.max(ambientMaster.gain.value, 0.0001), ambientCtx.currentTime);
+      ambientMaster.gain.exponentialRampToValueAtTime(0.0001, ambientCtx.currentTime + 0.8);
 
-      fadeTimer = window.setTimeout(function () {
-        if (!playing && ctx && ctx.state === "running") {
-          ctx.suspend().catch(function () {});
+      ambientFade = window.setTimeout(function () {
+        if (!ambientPlaying && ambientCtx && ambientCtx.state === "running") {
+          ambientCtx.suspend().catch(function () {});
         }
       }, 1100);
     }
 
+    function ensureAudio() {
+      if (audio) return audio;
+      audio = new Audio();
+      audio.src = src;
+      audio.loop = true;
+      audio.preload = "auto";
+      audio.volume = volume;
+      audio.muted = muted;
+      audio.setAttribute("playsinline", "");
+      audio.style.display = "none";
+      if (document.body) document.body.appendChild(audio);
+      return audio;
+    }
+
+    function startFile() {
+      var element = ensureAudio();
+      element.volume = volume;
+      element.muted = muted;
+      var result;
+      try {
+        result = element.play();
+      } catch (error) {
+        return Promise.resolve(false);
+      }
+      if (result && typeof result.then === "function") {
+        return result.then(function () {
+          fileStarted = true;
+          return true;
+        }).catch(function () {
+          return false;
+        });
+      }
+      fileStarted = true;
+      return Promise.resolve(true);
+    }
+
+    function start() {
+      if (!enabled) return Promise.resolve(false);
+      if (useFile) return startFile();
+      return startAmbient();
+    }
+
+    function mute() {
+      muted = true;
+      persistMute();
+      if (useFile) {
+        var element = ensureAudio();
+        element.muted = true;
+        try {
+          element.pause();
+        } catch (error) {
+          /* ignore */
+        }
+      } else {
+        stopAmbient();
+      }
+    }
+
+    function unmute() {
+      muted = false;
+      persistMute();
+      if (useFile) {
+        var element = ensureAudio();
+        element.muted = false;
+        element.volume = volume;
+        var result;
+        try {
+          result = element.play();
+        } catch (error) {
+          result = null;
+        }
+        if (result && typeof result.then === "function") {
+          return result.then(function () {
+            fileStarted = true;
+            return true;
+          }).catch(function () {
+            return false;
+          });
+        }
+        fileStarted = true;
+        return Promise.resolve(true);
+      }
+      return startAmbient();
+    }
+
+    function tryAutoplay() {
+      if (!enabled || muted || !autoplay) return Promise.resolve(false);
+      return start();
+    }
+
+    function isPlaying() {
+      if (!enabled || muted) return false;
+      if (useFile) return Boolean(audio) && fileStarted && !audio.paused;
+      return ambientPlaying;
+    }
+
     return {
+      enabled: enabled,
+      autoplay: autoplay,
+      title: title,
+      mode: useFile ? "file" : "ambient",
       start: start,
-      stop: stop,
-      isPlaying: function () {
-        return playing;
+      mute: mute,
+      unmute: unmute,
+      tryAutoplay: tryAutoplay,
+      isMuted: function () {
+        return muted;
       },
-      supported: Boolean(window.AudioContext || window.webkitAudioContext)
+      isPlaying: isPlaying
     };
   })();
 
@@ -1187,36 +1321,70 @@
 
     var label = $(".music-toggle__text", button);
     var status = $("#music-status");
+    var songTitle = music.title ? " \u2014 " + music.title : "";
 
-    function paint(isPlaying) {
-      button.classList.toggle("is-playing", isPlaying);
-      button.setAttribute("aria-pressed", String(isPlaying));
-      button.setAttribute("aria-label", isPlaying ? "Jeda musik latar" : "Putar musik latar");
-      if (label) label.textContent = isPlaying ? "Jeda lagu kami" : "Putar lagu kami";
-      if (status) status.textContent = isPlaying ? "Musik latar diputar." : "Musik latar dijeda.";
-    }
-
-    if (!music.supported) {
-      button.addEventListener("click", function () {
-        if (status) status.textContent = "Audio tidak didukung di browser ini.";
-      });
+    if (!music.enabled) {
+      button.hidden = true;
       return;
     }
 
-    button.addEventListener("click", async function () {
-      if (music.isPlaying()) {
-        music.stop();
-        paint(false);
-        return;
-      }
+    if (music.title) button.title = music.title;
 
-      button.disabled = true;
-      var started = await music.start();
-      button.disabled = false;
-      paint(started);
-      if (!started && status) {
-        status.textContent = "Musik tidak dapat diputar. Mohon coba lagi.";
+    function paint() {
+      var playing = music.isPlaying();
+      var action = playing ? "Matikan musik latar" : "Nyalakan musik latar";
+      button.classList.toggle("is-playing", playing);
+      button.setAttribute("aria-pressed", String(playing));
+      button.setAttribute("aria-label", action + songTitle);
+      if (label) label.textContent = playing ? "Matikan musik" : "Nyalakan musik";
+      if (status) {
+        if (playing) {
+          status.textContent = "Musik latar diputar" + (music.title ? ": " + music.title : "") + ".";
+        } else {
+          status.textContent = "Musik latar dimatikan.";
+        }
       }
+    }
+
+    button.addEventListener("click", async function () {
+      button.disabled = true;
+      var ok = true;
+      if (music.isPlaying()) {
+        music.mute();
+      } else if (music.isMuted()) {
+        ok = await music.unmute();
+      } else {
+        ok = await music.start();
+      }
+      button.disabled = false;
+      paint();
+      if (!ok && status) status.textContent = "Musik tidak dapat diputar. Silakan coba lagi.";
+    });
+
+    paint();
+
+    if (!music.autoplay || music.isMuted()) return;
+
+    function firstGesture(event) {
+      window.removeEventListener("pointerdown", firstGesture);
+      window.removeEventListener("keydown", firstGesture);
+      window.removeEventListener("touchstart", firstGesture);
+
+      var target = event && event.target;
+      if (target && target.closest && target.closest("#music-toggle")) return;
+      if (music.isMuted() || music.isPlaying()) return;
+
+      music.start().then(function (started) {
+        if (started) paint();
+      });
+    }
+
+    window.addEventListener("pointerdown", firstGesture, { passive: true });
+    window.addEventListener("keydown", firstGesture);
+    window.addEventListener("touchstart", firstGesture, { passive: true });
+
+    music.tryAutoplay().then(function (started) {
+      if (started) paint();
     });
   }
 

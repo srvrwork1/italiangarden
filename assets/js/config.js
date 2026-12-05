@@ -195,6 +195,14 @@
     ]
   },
 
+  music: {
+    enabled: true,
+    src: "",
+    title: "Lagu latar",
+    volume: 0.6,
+    autoplay: true
+  },
+
   wishes: {
     eyebrow: "Ucapan & Doa",
     title: "Kolom RSVP",

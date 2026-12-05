@@ -3237,15 +3237,6 @@ html.js body.is-locked .hero__names {
   font-size: clamp(2.5rem, 8vw, 5.4rem);
 }
 
-html.js body.is-locked .hero__frame-wrap {
-  width: min(100%, 620px, 54vh);
-  margin-top: clamp(0.9rem, 2.5vh, 1.5rem);
-}
-
-html.js body.is-locked .hero__frame .frame__media {
-  aspect-ratio: 16 / 7.6;
-}
-
 html.js body.is-locked .hero__footer {
   margin-top: clamp(1.4rem, 3.5vh, 2.2rem);
 }
@@ -3254,34 +3245,11 @@ html.js body.is-locked .hero__footer {
   html.js body.is-locked .hero__names {
     font-size: clamp(2.5rem, 11vw, 4rem);
   }
-
-  html.js body.is-locked .hero__frame-wrap {
-    width: min(100%, 420px, 62vh);
-    margin-top: 0.9rem;
-  }
-
-  html.js body.is-locked .hero__frame .frame__media {
-    aspect-ratio: 4 / 3;
-  }
 }
 
 @media (max-width: 400px) {
   html.js body.is-locked .hero {
     padding-top: calc(var(--header-h) + 0.5rem);
-  }
-
-  html.js body.is-locked .hero__frame-wrap {
-    width: min(100%, 360px, 52vh);
-  }
-
-  html.js body.is-locked .hero__frame .frame__media {
-    aspect-ratio: 4 / 2.8;
-  }
-}
-
-@media (max-height: 820px) and (min-width: 621px) {
-  html.js body.is-locked .hero__frame-wrap {
-    width: min(100%, 620px, 48vh);
   }
 }
 
@@ -3297,15 +3265,6 @@ html.js body.is-locked .hero__footer {
 
   html.js body.is-locked .hero__names {
     font-size: clamp(2rem, 9vw, 3rem);
-  }
-
-  html.js body.is-locked .hero__frame-wrap {
-    width: min(100%, 360px);
-    margin-top: 0.55rem;
-  }
-
-  html.js body.is-locked .hero__frame .frame__media {
-    aspect-ratio: 4 / 2.2;
   }
 
   html.js body.is-locked .hero__footer {
@@ -3338,14 +3297,6 @@ html.js body.is-locked .hero__footer {
   html.js body.is-locked .hero__names {
     font-size: 1.8rem;
     line-height: 0.9;
-  }
-
-  html.js body.is-locked .hero__frame-wrap {
-    margin-top: 0.35rem;
-  }
-
-  html.js body.is-locked .hero__frame .frame__media {
-    aspect-ratio: 4 / 1.8;
   }
 
   html.js body.is-locked .hero__footer {

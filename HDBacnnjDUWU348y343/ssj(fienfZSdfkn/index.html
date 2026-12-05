@@ -46,6 +46,7 @@
         <button type="button" class="nav-item" data-page="photos" data-developer-only hidden>Foto</button>
         <button type="button" class="nav-item" data-page="story" data-developer-only hidden>Kisah Kami</button>
         <button type="button" class="nav-item" data-page="gift" data-developer-only hidden>Wedding Gift</button>
+        <button type="button" class="nav-item" data-page="music" data-developer-only hidden>Musik</button>
         <button type="button" class="nav-item" data-page="rsvp" data-developer-only hidden>Kolom RSVP</button>
         <button type="button" class="nav-item" data-page="guests">Tamu Undangan</button>
         <button type="button" class="nav-item" data-page="client" data-developer-only hidden>Kelola Client</button>
@@ -323,6 +324,50 @@
           </article>
         </section>
 
+        <!-- MUSIK -->
+        <section class="panel" data-panel="music" hidden>
+          <div class="panel__intro">
+            <h2>Musik Latar</h2>
+            <p>Atur lagu yang diputar di latar belakang undangan. Pengunjung dapat mematikan atau menyalakan musik lewat tombol di halaman undangan.</p>
+          </div>
+
+          <article class="card">
+            <div class="card__head">
+              <h3 class="card__title">Lagu Latar</h3>
+              <label class="check">
+                <input type="checkbox" id="music-enabled">
+                <span>Aktifkan musik</span>
+              </label>
+            </div>
+            <input type="hidden" id="music-src">
+            <label class="file-btn">Unggah file lagu (maks 10 MB)
+              <input type="file" accept="audio/*" id="music-file" style="display:block">
+            </label>
+            <small class="hint">Tanpa file lagu, undangan memakai musik ambient bawaan.</small>
+            <div class="grid grid--2">
+              <label class="field">
+                <span>Judul lagu</span>
+                <input type="text" id="music-title" placeholder="Lagu latar">
+              </label>
+              <label class="field">
+                <span>Volume (0-100)</span>
+                <input type="number" id="music-volume" min="0" max="100" step="1" placeholder="60">
+              </label>
+            </div>
+            <label class="check">
+              <input type="checkbox" id="music-autoplay">
+              <span>Putar otomatis saat undangan dibuka</span>
+            </label>
+            <div class="card__head">
+              <span></span>
+              <div class="list-item__actions">
+                <button type="button" class="btn btn--ghost btn--sm" id="music-clear">Hapus lagu</button>
+                <button type="button" class="btn btn--ghost btn--sm" id="music-test">Coba putar</button>
+              </div>
+            </div>
+          </article>
+        </section>
+
         <!-- KOLOM RSVP -->
         <section class="panel" data-panel="rsvp" hidden>
           <div class="panel__intro">
@@ -474,6 +519,7 @@
     </div>
   </div>
 
+  <script src="/assets/js/vercel-blob.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>
