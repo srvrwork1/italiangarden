@@ -19,6 +19,16 @@
     client: "Kelola Client"
   };
 
+  const DEV_PAGES = {
+    couple: true,
+    date: true,
+    photos: true,
+    story: true,
+    gift: true,
+    rsvp: true,
+    client: true
+  };
+
   const state = {
     page: "couple",
     user: null,
@@ -121,9 +131,10 @@
   }
 
   function showPage(page) {
-    if (!PAGE_TITLES[page]) page = "couple";
-    state.page = page;
     const isDev = state.user && state.user.role === "developer";
+    if (!PAGE_TITLES[page]) page = "couple";
+    if (!isDev && DEV_PAGES[page]) page = "guests";
+    state.page = page;
 
     $$(".nav-item").forEach(function (btn) {
       const devOnly = btn.dataset.developerOnly;
