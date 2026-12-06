@@ -430,7 +430,8 @@
   }
 
   function initCountdown() {
-    var target = new Date(cfg.wedding.isoDate).getTime();
+    var receptionDate = getPath(cfg, "wedding.reception.isoDate");
+    var target = new Date(receptionDate || cfg.wedding.isoDate).getTime();
     if (Number.isNaN(target)) return;
 
     var units = {
@@ -1233,6 +1234,13 @@
       return start();
     }
 
+    function forceStart() {
+      if (!enabled) return Promise.resolve(false);
+      muted = false;
+      persistMute();
+      return start();
+    }
+
     function isPlaying() {
       if (!enabled || muted) return false;
       if (useFile) return Boolean(audio) && fileStarted && !audio.paused;
@@ -1245,6 +1253,7 @@
       title: title,
       mode: useFile ? "file" : "ambient",
       start: start,
+      forceStart: forceStart,
       mute: mute,
       unmute: unmute,
       tryAutoplay: tryAutoplay,
@@ -1383,14 +1392,14 @@
 
     paint();
 
-    if (!music.autoplay || music.isMuted()) return;
-
     document.addEventListener("wedding:invitation-open", function () {
-      if (music.isMuted() || music.isPlaying()) return;
-      music.start().then(function (started) {
+      if (!music.enabled || !music.autoplay || music.isPlaying()) return;
+      music.forceStart().then(function (started) {
         if (started) paint();
       });
     });
+
+    if (!music.autoplay || music.isMuted()) return;
 
     var gesturePending = false;
 

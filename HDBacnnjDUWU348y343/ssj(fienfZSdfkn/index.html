@@ -149,17 +149,45 @@
         <!-- TANGGAL & LOKASI -->
         <section class="panel" data-panel="date" hidden>
           <div class="panel__intro">
-            <h2>Tanggal &amp; Lokasi Resepsi</h2>
-            <p>Satu tanggal dan satu lokasi ini mengatur header, footer, hitung mundur, dan kartu detail acara sekaligus.</p>
+            <h2>Tanggal &amp; Lokasi</h2>
+            <p>Atur tanggal dan jam akad serta resepsi secara terpisah. Hitung mundur di undangan mengikuti waktu resepsi, sedangkan kartu "Hal Penting" menampilkan jadwal akad dan resepsi masing-masing.</p>
           </div>
 
           <div class="grid grid--2">
             <article class="card">
+              <h3 class="card__title">Waktu Akad Nikah</h3>
+              <label class="field">
+                <span>Tanggal akad</span>
+                <input type="date" id="akad-date">
+              </label>
+              <div class="grid grid--2">
+                <label class="field">
+                  <span>Jam mulai</span>
+                  <input type="time" id="akad-time-start">
+                </label>
+                <label class="field">
+                  <span>Jam selesai</span>
+                  <input type="time" id="akad-time-end">
+                </label>
+              </div>
+            </article>
+
+            <article class="card">
               <h3 class="card__title">Waktu Resepsi</h3>
               <label class="field">
-                <span>Tanggal &amp; jam resepsi</span>
-                <input type="datetime-local" id="wedding-datetime">
+                <span>Tanggal resepsi</span>
+                <input type="date" id="reception-date">
               </label>
+              <div class="grid grid--2">
+                <label class="field">
+                  <span>Jam mulai</span>
+                  <input type="time" id="reception-time-start">
+                </label>
+                <label class="field">
+                  <span>Jam selesai</span>
+                  <input type="time" id="reception-time-end">
+                </label>
+              </div>
               <p class="hint" id="date-hint"></p>
             </article>
 

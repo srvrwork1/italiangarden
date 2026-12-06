@@ -116,23 +116,78 @@
       "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
   }
 
-  function deriveDate(value) {
-    const date = parseDate(value);
-    if (!date) return null;
-    return {
-      isoDate: date.toISOString(),
-      dateShort: new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(date),
-      dateDisplay: pad(date.getDate()) + " · " + pad(date.getMonth() + 1) + " · " + date.getFullYear(),
-      dateLong: new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(date)
-    };
-  }
-
   function formatDateTime(value) {
     const date = parseDate(value);
     if (!date) return value || "";
     return new Intl.DateTimeFormat("id-ID", {
       day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
     }).format(date);
+  }
+
+  function toDateInput(value) {
+    const date = parseDate(value);
+    if (!date) return "";
+    return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate());
+  }
+
+  function timeToInput(value) {
+    const match = String(value || "").trim().match(/^(\d{1,2})[.:](\d{2})$/);
+    if (!match) return "";
+    return pad(match[1]) + ":" + match[2];
+  }
+
+  function timeFromDate(value) {
+    const date = parseDate(value);
+    if (!date) return "";
+    return pad(date.getHours()) + ":" + pad(date.getMinutes());
+  }
+
+  function parseTimeNote(note) {
+    const match = String(note || "").match(/(\d{1,2})[.:](\d{2})\s*(?:[–\-]\s*(\d{1,2})[.:](\d{2}))?/);
+    if (!match) return { start: "", end: "" };
+    return {
+      start: pad(match[1]) + ":" + match[2],
+      end: match[3] ? pad(match[3]) + ":" + match[4] : ""
+    };
+  }
+
+  function formatTimeLabel(start, end) {
+    const format = function (value) {
+      const match = String(value || "").match(/^(\d{1,2}):(\d{2})$/);
+      return match ? pad(match[1]) + "." + match[2] : "";
+    };
+    const startLabel = format(start);
+    const endLabel = format(end);
+    if (startLabel && endLabel) return "Pukul " + startLabel + " – " + endLabel;
+    if (startLabel) return "Pukul " + startLabel;
+    return "";
+  }
+
+  function buildSchedule(dateValue, startValue, endValue) {
+    const parts = String(dateValue || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!parts) return null;
+
+    const year = Number(parts[1]);
+    const month = Number(parts[2]) - 1;
+    const day = Number(parts[3]);
+    const date = new Date(year, month, day, 0, 0, 0);
+
+    let isoDate = date.toISOString();
+    const startMatch = String(startValue || "").match(/^(\d{1,2}):(\d{2})$/);
+    if (startMatch) {
+      isoDate = new Date(year, month, day, Number(startMatch[1]), Number(startMatch[2]), 0).toISOString();
+    }
+
+    return {
+      date: parts[1] + "-" + parts[2] + "-" + parts[3],
+      timeStart: startValue || "",
+      timeEnd: endValue || "",
+      timeLabel: formatTimeLabel(startValue, endValue),
+      isoDate: isoDate,
+      dateShort: new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(date),
+      dateDisplay: pad(day) + " · " + pad(month + 1) + " · " + year,
+      dateLong: new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(date)
+    };
   }
 
   function initial(name) {
@@ -171,8 +226,12 @@
   function updateDateHint() {
     const hint = $("#date-hint");
     if (!hint) return;
-    const derived = deriveDate(val("wedding-datetime"));
-    hint.textContent = derived ? derived.dateLong + " · " + derived.dateDisplay : "";
+    const akad = buildSchedule(val("akad-date"), val("akad-time-start"), val("akad-time-end"));
+    const reception = buildSchedule(val("reception-date"), val("reception-time-start"), val("reception-time-end"));
+    const parts = [];
+    if (akad) parts.push("Akad: " + akad.dateLong + (akad.timeLabel ? " · " + akad.timeLabel : ""));
+    if (reception) parts.push("Resepsi: " + reception.dateLong + (reception.timeLabel ? " · " + reception.timeLabel : ""));
+    hint.textContent = parts.join("  •  ");
   }
 
   function populateConfig() {
@@ -184,6 +243,7 @@
     const story = c.story || {};
     const storyImages = story.images || {};
     const gift = c.gift || {};
+    const info = Array.isArray(c.info) ? c.info : [];
 
     setVal("bride-name", couple.bride);
     setVal("bride-parents", couple.brideParents);
@@ -196,7 +256,19 @@
     setVal("groom-photo-url", introPhotos.groom);
     setVal("groom-photo-alt", introPhotos.groomAlt);
 
-    setVal("wedding-datetime", toDateTimeLocal(wedding.isoDate));
+    const akad = wedding.akad || {};
+    const reception = wedding.reception || {};
+    const akadNote = parseTimeNote(info[0] && info[0].note);
+    const receptionNote = parseTimeNote(info[2] && info[2].note);
+
+    setVal("akad-date", akad.date || toDateInput(wedding.isoDate));
+    setVal("akad-time-start", timeToInput(akad.timeStart || akadNote.start));
+    setVal("akad-time-end", timeToInput(akad.timeEnd || akadNote.end));
+
+    setVal("reception-date", reception.date || toDateInput(wedding.isoDate));
+    setVal("reception-time-start", timeToInput(reception.timeStart || receptionNote.start || timeFromDate(wedding.isoDate)));
+    setVal("reception-time-end", timeToInput(reception.timeEnd || receptionNote.end));
+
     setVal("venue-name", wedding.venueName);
     setVal("venue-city", wedding.venueCity);
     setVal("venue-address", wedding.venueAddress);
@@ -380,11 +452,22 @@
     c.introduction.photos.groom = val("groom-photo-url");
     c.introduction.photos.groomAlt = val("groom-photo-alt");
 
-    const datetime = val("wedding-datetime");
-    if (datetime) {
-      const derived = deriveDate(datetime);
-      if (derived) Object.assign(c.wedding, derived);
+    const akad = buildSchedule(val("akad-date"), val("akad-time-start"), val("akad-time-end"));
+    if (akad) c.wedding.akad = akad;
+
+    const reception = buildSchedule(
+      val("reception-date"),
+      val("reception-time-start"),
+      val("reception-time-end")
+    );
+    if (reception) {
+      c.wedding.reception = reception;
+      c.wedding.isoDate = reception.isoDate;
+      c.wedding.dateShort = reception.dateShort;
+      c.wedding.dateDisplay = reception.dateDisplay;
+      c.wedding.dateLong = reception.dateLong;
     }
+
     c.wedding.venueName = val("venue-name");
     c.wedding.venueCity = val("venue-city");
     c.wedding.venueAddress = val("venue-address");
@@ -434,15 +517,24 @@
   function syncInfo(c) {
     const info = Array.isArray(c.info) ? c.info : [];
     const wedding = c.wedding || {};
+    const akad = wedding.akad || {};
+    const reception = wedding.reception || {};
     const locationValue = wedding.venueName || "";
     const locationNote = wedding.venueAddress || wedding.venueCity || "";
-    if (info[0]) info[0].value = wedding.dateShort || info[0].value;
+
+    if (info[0]) {
+      if (akad.dateShort) info[0].value = akad.dateShort;
+      if (akad.timeLabel) info[0].note = akad.timeLabel;
+    }
     if (info[1]) {
       info[1].value = locationValue;
       info[1].note = locationNote;
       if (wedding.mapUrl) info[1].href = wedding.mapUrl;
     }
-    if (info[2]) info[2].value = wedding.dateShort || info[2].value;
+    if (info[2]) {
+      if (reception.dateShort) info[2].value = reception.dateShort;
+      if (reception.timeLabel) info[2].note = reception.timeLabel;
+    }
     if (info[3]) {
       info[3].value = locationValue;
       info[3].note = locationNote;
@@ -1050,7 +1142,10 @@
       }
     });
 
-    $("#wedding-datetime").addEventListener("input", updateDateHint);
+    ["akad-date", "akad-time-start", "akad-time-end", "reception-date", "reception-time-start", "reception-time-end"].forEach(function (id) {
+      const field = document.getElementById(id);
+      if (field) field.addEventListener("input", updateDateHint);
+    });
 
     $("#album-list").addEventListener("input", function (event) {
       const input = event.target;
