@@ -340,7 +340,7 @@
         '<div class="image-field">' +
         '<div class="image-field__preview"><img id="album-preview-' + index + '" src="' + esc(p.src) + '" alt=""></div>' +
         '<label class="file-btn">Unggah foto' +
-        '<input type="file" accept="image/*" data-album-upload="' + index + '" style="display:block"></label>' +
+        '<input type="file" accept="image/*" data-album-upload="' + index + '" data-crop="4:5" style="display:block"></label>' +
         '</div>' +
         '</article>';
     }).join("");
@@ -358,46 +358,6 @@
         '<label class="field"><span>Tempat</span><input type="text" data-moment-field="place" value="' + esc(m.place) + '" placeholder="Florence"></label>' +
         '</div>';
     }).join("");
-  }
-
-  // Fungsi resize gambar ke bingkai 440x560 dengan crop sederhana
-  function resizeImageToFrame(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = event => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          let width = img.width;
-          let height = img.height;
-          const maxW = 440;
-          const maxH = 560;
-          // Hitung proporsi baru menjaga aspek ratio
-          if (width > height) {
-            if (width > maxW) {
-              height *= maxW / width;
-              width = maxW;
-            }
-          } else {
-            if (height > maxH) {
-              width *= maxH / height;
-              height = maxH;
-            }
-          }
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          // Center-crop jika aspek ratio tidak sama
-          const srcX = (img.width - width) / 2;
-          const srcY = (img.height - height) / 2;
-          ctx.drawImage(img, srcX, srcY, img.width, img.height, 0, 0, width, height);
-          resolve(canvas.toDataURL('image/jpeg', 0.8));
-        };
-        img.src = event.target.result;
-      };
-      reader.onerror = error => reject(error);
-      reader.readAsDataURL(file);
-    });
   }
 
   function renderGiftAccounts() {
@@ -692,21 +652,293 @@
     return uploadMedia(file, "image");
   }
 
+  let cropperEls = null;
+  let cropperState = null;
+
+  function getCropperEls() {
+    if (!cropperEls) {
+      cropperEls = {
+        modal: $("#image-cropper"),
+        viewport: $("#cropper-viewport"),
+        stage: $("#cropper-stage"),
+        image: $("#cropper-image"),
+        zoom: $("#cropper-zoom"),
+        confirm: $("#cropper-confirm"),
+        title: $("#image-cropper-title")
+      };
+    }
+    return cropperEls;
+  }
+
+  function parseAspect(value, fallback) {
+    const match = /^(\d+(?:\.\d+)?)\s*[:/x]\s*(\d+(?:\.\d+)?)$/i.exec(String(value || "").trim());
+    const fb = fallback || { w: 4, h: 5 };
+    const w = match ? Number(match[1]) : fb.w;
+    const h = match ? Number(match[2]) : fb.h;
+    if (!(w > 0) || !(h > 0)) return { w: 4, h: 5 };
+    return { w: w, h: h };
+  }
+
+  function cropOutputSize(aspect) {
+    const long = 1400;
+    if (aspect.w >= aspect.h) {
+      return { w: long, h: Math.max(1, Math.round(long * aspect.h / aspect.w)) };
+    }
+    return { w: Math.max(1, Math.round(long * aspect.w / aspect.h)), h: long };
+  }
+
+  function layoutCropper(resetPan) {
+    const els = getCropperEls();
+    const s = cropperState;
+    if (!s || !s.loaded || !els.stage) return;
+    const img = els.image;
+    const natW = img.naturalWidth || img.width;
+    const natH = img.naturalHeight || img.height;
+    if (!natW || !natH) return;
+    const availableW = (els.viewport && els.viewport.clientWidth) || 320;
+    const maxH = Math.max(220, Math.min(window.innerHeight * 0.52, 540));
+    let w = availableW;
+    let h = w * s.aspect.h / s.aspect.w;
+    if (h > maxH) {
+      h = maxH;
+      w = h * s.aspect.w / s.aspect.h;
+    }
+    w = Math.max(1, Math.floor(w));
+    h = Math.max(1, Math.floor(h));
+    els.stage.style.width = w + "px";
+    els.stage.style.height = h + "px";
+    s.stageW = w;
+    s.stageH = h;
+    s.baseScale = Math.max(w / natW, h / natH);
+    if (resetPan) {
+      s.zoom = 1;
+      s.panX = 0;
+      s.panY = 0;
+      if (els.zoom) els.zoom.value = "100";
+    }
+    renderCropper();
+  }
+
+  function renderCropper() {
+    const els = getCropperEls();
+    const s = cropperState;
+    if (!s || !s.loaded || !els.image) return;
+    const img = els.image;
+    const natW = img.naturalWidth || img.width;
+    const natH = img.naturalHeight || img.height;
+    const scale = s.baseScale * s.zoom;
+    const displayW = natW * scale;
+    const displayH = natH * scale;
+    const maxX = Math.max(0, (displayW - s.stageW) / 2);
+    const maxY = Math.max(0, (displayH - s.stageH) / 2);
+    s.panX = Math.min(maxX, Math.max(-maxX, s.panX));
+    s.panY = Math.min(maxY, Math.max(-maxY, s.panY));
+    img.style.width = displayW + "px";
+    img.style.height = displayH + "px";
+    img.style.left = ((s.stageW - displayW) / 2 + s.panX) + "px";
+    img.style.top = ((s.stageH - displayH) / 2 + s.panY) + "px";
+  }
+
+  function canvasToFile(canvas, original) {
+    const raw = String((original && original.name) || "foto.jpg");
+    const dot = raw.lastIndexOf(".");
+    const base = safeFileName(dot > 0 ? raw.slice(0, dot) : raw, "foto");
+    const name = base + "-crop.jpg";
+    const toBlob = typeof canvas.toBlob === "function"
+      ? new Promise(function (resolve) { canvas.toBlob(resolve, "image/jpeg", 0.9); })
+      : Promise.resolve(null);
+    return toBlob.then(function (blob) {
+      if (blob) return blob;
+      return fetch(canvas.toDataURL("image/jpeg", 0.9)).then(function (response) { return response.blob(); });
+    }).then(function (blob) {
+      if (!blob || !blob.size) throw new Error("Gagal membuat foto.");
+      try {
+        return new File([blob], name, { type: "image/jpeg" });
+      } catch (error) {
+        blob.name = name;
+        return blob;
+      }
+    });
+  }
+
+  function cropToFile(s, img) {
+    const natW = img.naturalWidth || img.width;
+    const natH = img.naturalHeight || img.height;
+    const scale = s.baseScale * s.zoom;
+    const srcW = s.stageW / scale;
+    const srcH = s.stageH / scale;
+    let srcX = natW / 2 - s.panX / scale - srcW / 2;
+    let srcY = natH / 2 - s.panY / scale - srcH / 2;
+    srcX = Math.min(Math.max(0, srcX), Math.max(0, natW - srcW));
+    srcY = Math.min(Math.max(0, srcY), Math.max(0, natH - srcH));
+    const out = cropOutputSize(s.aspect);
+    const canvas = document.createElement("canvas");
+    canvas.width = out.w;
+    canvas.height = out.h;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, srcX, srcY, srcW, srcH, 0, 0, out.w, out.h);
+    return canvasToFile(canvas, s.file);
+  }
+
+  function cancelCropper() {
+    if (cropperState) cropperState.cleanup(null);
+  }
+
+  async function confirmCropper() {
+    const els = getCropperEls();
+    const s = cropperState;
+    if (!s || !s.loaded) return;
+    if (els.confirm) {
+      els.confirm.disabled = true;
+      els.confirm.textContent = "Memproses...";
+    }
+    try {
+      const file = await cropToFile(s, els.image);
+      s.cleanup(file);
+    } catch (error) {
+      setStatus(error.message || "Gagal memotong foto.", "error");
+    } finally {
+      if (els.confirm) {
+        els.confirm.disabled = false;
+        els.confirm.textContent = "Konfirmasi";
+      }
+    }
+  }
+
+  function openCropper(file, aspect) {
+    const els = getCropperEls();
+    if (!els.modal || !els.stage || !els.image) return Promise.resolve(file);
+    if (cropperState) return Promise.reject(new Error("Sedang menyesuaikan foto lain."));
+    return new Promise(function (resolve) {
+      const objectUrl = URL.createObjectURL(file);
+      const cleanup = function (result) {
+        const el = getCropperEls();
+        el.image.onload = null;
+        el.image.onerror = null;
+        el.image.removeAttribute("src");
+        if (el.zoom) el.zoom.value = "100";
+        URL.revokeObjectURL(objectUrl);
+        cropperState = null;
+        closeModal("image-cropper");
+        resolve(result);
+      };
+      cropperState = {
+        file: file,
+        aspect: aspect,
+        cleanup: cleanup,
+        loaded: false,
+        stageW: 0,
+        stageH: 0,
+        baseScale: 1,
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        drag: null
+      };
+      if (els.title) els.title.textContent = "Sesuaikan Foto";
+      openModal("image-cropper");
+      els.image.onload = function () {
+        if (!cropperState) return;
+        cropperState.loaded = true;
+        layoutCropper(true);
+      };
+      els.image.onerror = function () {
+        if (cropperState) cropperState.cleanup(null);
+        setStatus("Gagal memuat gambar.", "error");
+      };
+      els.image.src = objectUrl;
+    });
+  }
+
+  function initCropper() {
+    const els = getCropperEls();
+    if (!els.modal || !els.stage || els.modal.dataset.ready) return;
+    els.modal.dataset.ready = "1";
+
+    if (els.zoom) {
+      els.zoom.addEventListener("input", function () {
+        if (!cropperState || !cropperState.loaded) return;
+        cropperState.zoom = Math.max(1, Number(this.value) / 100 || 1);
+        renderCropper();
+      });
+    }
+
+    els.stage.addEventListener("pointerdown", function (event) {
+      if (!cropperState || !cropperState.loaded) return;
+      event.preventDefault();
+      cropperState.drag = {
+        x: event.clientX,
+        y: event.clientY,
+        panX: cropperState.panX,
+        panY: cropperState.panY
+      };
+      try { els.stage.setPointerCapture(event.pointerId); } catch (error) { /* ignore */ }
+    });
+
+    els.stage.addEventListener("pointermove", function (event) {
+      const s = cropperState;
+      if (!s || !s.drag) return;
+      s.panX = s.drag.panX + (event.clientX - s.drag.x);
+      s.panY = s.drag.panY + (event.clientY - s.drag.y);
+      renderCropper();
+    });
+
+    const endDrag = function () {
+      if (cropperState) cropperState.drag = null;
+    };
+    els.stage.addEventListener("pointerup", endDrag);
+    els.stage.addEventListener("pointercancel", endDrag);
+    els.stage.addEventListener("lostpointercapture", endDrag);
+
+    els.stage.addEventListener("wheel", function (event) {
+      if (!cropperState || !cropperState.loaded) return;
+      event.preventDefault();
+      const step = event.deltaY < 0 ? 0.12 : -0.12;
+      const next = Math.min(4, Math.max(1, cropperState.zoom + step));
+      cropperState.zoom = next;
+      if (els.zoom) els.zoom.value = String(Math.round(next * 100));
+      renderCropper();
+    }, { passive: false });
+
+    if (els.confirm) els.confirm.addEventListener("click", confirmCropper);
+    $$("[data-crop-cancel]", els.modal).forEach(function (el) {
+      el.addEventListener("click", cancelCropper);
+    });
+
+    window.addEventListener("resize", function () {
+      if (cropperState && cropperState.loaded) layoutCropper(false);
+    });
+  }
+
   async function handleImageFile(input) {
     const file = input.files && input.files[0];
+    input.value = "";
     if (!file) return;
+    if (!/^image\//.test(fileContentType(file))) {
+      setStatus("File harus berupa gambar.", "error");
+      return;
+    }
+    const target = document.getElementById(input.dataset.target);
+    const preview = document.getElementById(input.dataset.preview);
+    let cropped = null;
+    try {
+      cropped = await openCropper(file, parseAspect(input.dataset.crop));
+    } catch (error) {
+      setStatus(error.message, "error");
+      return;
+    }
+    if (!cropped) return;
     setStatus("Mengunggah foto...", "loading");
     try {
-      const url = await uploadFile(file);
-      const target = document.getElementById(input.dataset.target);
+      const url = await uploadFile(cropped);
       if (target) target.value = url;
-      const preview = document.getElementById(input.dataset.preview);
       if (preview) preview.src = url;
       setStatus("Foto diunggah", "success");
     } catch (error) {
       setStatus(error.message, "error");
     }
-    input.value = "";
   }
 
   let musicPreview = null;
@@ -1167,23 +1399,29 @@
       if (!input.matches("[data-album-upload]")) return;
       const index = Number(input.dataset.albumUpload);
       const file = input.files && input.files[0];
+      input.value = "";
       if (!file) return;
-      setStatus("Meresize...", "loading");
+      if (!/^image\//.test(fileContentType(file))) {
+        setStatus("File harus berupa gambar.", "error");
+        return;
+      }
+      let cropped = null;
       try {
-        const dataURL = await resizeImageToFrame(file);
-        setStatus("Mengunggah foto...", "loading");
-        const result = await api("/api/upload", {
-          method: "POST",
-          body: { filename: file.name || "album-" + index + ".jpg", data: dataURL }
-        });
-        if (!result || !result.url) throw new Error("Unggah gagal.");
-        if (state.album[index]) state.album[index].src = result.url;
+        cropped = await openCropper(file, parseAspect(input.dataset.crop));
+      } catch (error) {
+        setStatus(error.message, "error");
+        return;
+      }
+      if (!cropped) return;
+      setStatus("Mengunggah foto...", "loading");
+      try {
+        const url = await uploadFile(cropped);
+        if (state.album[index]) state.album[index].src = url;
         renderAlbum();
         setStatus("Foto diunggah", "success");
       } catch (error) {
         setStatus(error.message, "error");
       }
-      input.value = "";
     });
 
     $("#gift-accounts").addEventListener("input", function (event) {
@@ -1230,12 +1468,14 @@
       if (event.key === "Escape") {
         closeModal("rsvp-editor");
         closeModal("guest-editor");
+        if (cropperState) cancelCropper();
       }
     });
   }
 
   async function init() {
     initNavigation();
+    initCropper();
     initDelegatedEvents();
     $("#login-form").addEventListener("submit", handleLogin);
     $("#logout").addEventListener("click", handleLogout);
