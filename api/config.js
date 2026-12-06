@@ -14,7 +14,8 @@ module.exports = async (req, res) => {
   }
 
   if (req.method === "PUT" || req.method === "POST") {
-    if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    const hasBlobAuth = Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+    if (!hasBlobAuth) {
       return res.status(500).json({
         ok: false,
         error: "Penyimpanan Blob belum terhubung ke project ini. Hubungkan Blob store di Vercel (Storage > Blob) lalu redeploy."
