@@ -610,7 +610,7 @@
         entry.target.classList.add("is-visible");
         currentObserver.unobserve(entry.target);
       });
-    }, { threshold: 0.12, rootMargin: "0px 0px -8% 0px" });
+    }, { threshold: 0, rootMargin: "0px 0px -8% 0px" });
 
     items.forEach(function (item) {
       observer.observe(item);
@@ -1308,6 +1308,8 @@
     openButton.addEventListener("click", function () {
       if (!body.classList.contains("is-locked")) return;
 
+      document.dispatchEvent(new Event("wedding:invitation-open"));
+
       openButton.disabled = true;
 
       var label = $("[data-open-label]", openButton);
@@ -1383,17 +1385,37 @@
 
     if (!music.autoplay || music.isMuted()) return;
 
-    function firstGesture(event) {
+    document.addEventListener("wedding:invitation-open", function () {
+      if (music.isMuted() || music.isPlaying()) return;
+      music.start().then(function (started) {
+        if (started) paint();
+      });
+    });
+
+    var gesturePending = false;
+
+    function clearGestureListeners() {
       window.removeEventListener("pointerdown", firstGesture);
       window.removeEventListener("keydown", firstGesture);
       window.removeEventListener("touchstart", firstGesture);
+    }
 
+    function firstGesture(event) {
       var target = event && event.target;
       if (target && target.closest && target.closest("#music-toggle")) return;
-      if (music.isMuted() || music.isPlaying()) return;
+      if (music.isMuted() || music.isPlaying()) {
+        clearGestureListeners();
+        return;
+      }
+      if (gesturePending) return;
 
+      gesturePending = true;
       music.start().then(function (started) {
-        if (started) paint();
+        gesturePending = false;
+        if (started) {
+          clearGestureListeners();
+          paint();
+        }
       });
     }
 

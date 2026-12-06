@@ -1879,6 +1879,7 @@ section[id] {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+  min-width: 0;
   padding: clamp(1.15rem, 2.4vw, 1.6rem);
   border: 1px solid var(--line-soft);
   border-radius: 16px;
@@ -1890,6 +1891,7 @@ section[id] {
   display: flex;
   align-items: center;
   gap: 0.85rem;
+  flex-wrap: wrap;
 }
 
 .wish__avatar {
@@ -1916,6 +1918,7 @@ section[id] {
   font-size: 1.12rem;
   line-height: 1.3;
   color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .wish__date {
@@ -2026,7 +2029,7 @@ section[id] {
 
 @media (max-width: 720px) {
   .wishes__list {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -2811,11 +2814,13 @@ section[id] {
   }
 
   .rsvp-card {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
   }
 
   .rsvp-card__content {
     order: 1;
+    padding: clamp(1.6rem, 6vw, 2.6rem);
   }
 
   .rsvp-card__media {
@@ -3001,7 +3006,9 @@ section[id] {
 
   .modal__dialog {
     max-height: 92vh;
+    max-height: 92svh;
     border-radius: 18px;
+    overscroll-behavior: contain;
   }
 
   .modal__close {
