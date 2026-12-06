@@ -37,6 +37,22 @@
     return '<svg class="icon ' + (className || "") + '" aria-hidden="true"><use href="#icon-' + escapeHTML(name) + '"></use></svg>';
   }
 
+  function firstInitial(name) {
+    var text = String(name === null || name === undefined ? "" : name).trim();
+    return text ? text.charAt(0).toUpperCase() : "";
+  }
+
+  function syncInitials() {
+    var brideInitial = firstInitial(getPath(cfg, "couple.bride"));
+    var groomInitial = firstInitial(getPath(cfg, "couple.groom"));
+    $$('[data-bind="initials.bride"]').forEach(function (element) {
+      if (brideInitial) element.textContent = brideInitial;
+    });
+    $$('[data-bind="initials.groom"]').forEach(function (element) {
+      if (groomInitial) element.textContent = groomInitial;
+    });
+  }
+
   function bindContent() {
     $$("[data-bind]").forEach(function (element) {
       var value = getPath(cfg, element.getAttribute("data-bind"));
@@ -44,6 +60,8 @@
         element.textContent = value;
       }
     });
+
+    syncInitials();
 
     $$("[data-bind-src]").forEach(function (element) {
       var value = getPath(cfg, element.getAttribute("data-bind-src"));
