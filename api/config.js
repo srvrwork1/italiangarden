@@ -14,6 +14,12 @@ module.exports = async (req, res) => {
   }
 
   if (req.method === "PUT" || req.method === "POST") {
+    if (!process.env.BLOB_READ_WRITE_TOKEN) {
+      return res.status(500).json({
+        ok: false,
+        error: "Penyimpanan Blob belum terhubung ke project ini. Hubungkan Blob store di Vercel (Storage > Blob) lalu redeploy."
+      });
+    }
     let body;
     try {
       body = await readBody(req);

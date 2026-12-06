@@ -51,9 +51,17 @@
       },
       body: options.body ? JSON.stringify(options.body) : undefined,
     }).then(async (resp) => {
-      const data = await resp.json();
+      const text = await resp.text();
+      let data = {};
+      if (text) {
+        try {
+          data = JSON.parse(text);
+        } catch (parseError) {
+          data = {};
+        }
+      }
       if (!resp.ok) {
-        const err = new Error((data && data.error) || 'Permintaan gagal');
+        const err = new Error((data && data.error) || ('Permintaan gagal (status ' + resp.status + ').'));
         err.status = resp.status;
         throw err;
       }
@@ -455,7 +463,13 @@
   }
 
   async function saveConfig() {
-    if (!state.config) return;
+    if (!state.config) {
+      await loadConfig();
+    }
+    if (!state.config) {
+      setStatus("Gagal memuat konfigurasi. Muat ulang halaman lalu coba lagi.", "error");
+      return;
+    }
     setStatus("Menyimpan...", "loading");
     try {
       const config = collectConfig();
@@ -464,7 +478,7 @@
       populateConfig();
       setStatus("Perubahan tersimpan", "success");
     } catch (error) {
-      setStatus(error.message, "error");
+      setStatus((error && error.message) || "Gagal menyimpan perubahan.", "error");
     }
   }
 
