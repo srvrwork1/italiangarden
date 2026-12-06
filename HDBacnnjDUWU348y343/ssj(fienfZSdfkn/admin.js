@@ -163,6 +163,11 @@
     return "";
   }
 
+  function pickDefined(source, key, fallback) {
+    if (source && source[key] !== undefined && source[key] !== null) return source[key];
+    return fallback == null ? "" : fallback;
+  }
+
   function buildSchedule(dateValue, startValue, endValue) {
     const parts = String(dateValue || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
     if (!parts) return null;
@@ -269,10 +274,15 @@
     setVal("reception-time-start", timeToInput(reception.timeStart || receptionNote.start || timeFromDate(wedding.isoDate)));
     setVal("reception-time-end", timeToInput(reception.timeEnd || receptionNote.end));
 
-    setVal("venue-name", wedding.venueName);
-    setVal("venue-city", wedding.venueCity);
-    setVal("venue-address", wedding.venueAddress);
-    setVal("venue-map", wedding.mapUrl);
+    setVal("akad-venue-name", pickDefined(akad, "venueName", wedding.venueName));
+    setVal("akad-venue-city", pickDefined(akad, "venueCity", wedding.venueCity));
+    setVal("akad-venue-address", pickDefined(akad, "venueAddress", wedding.venueAddress));
+    setVal("akad-venue-map", pickDefined(akad, "mapUrl", wedding.mapUrl));
+
+    setVal("reception-venue-name", pickDefined(reception, "venueName", wedding.venueName));
+    setVal("reception-venue-city", pickDefined(reception, "venueCity", wedding.venueCity));
+    setVal("reception-venue-address", pickDefined(reception, "venueAddress", wedding.venueAddress));
+    setVal("reception-venue-map", pickDefined(reception, "mapUrl", wedding.mapUrl));
     updateDateHint();
 
     setVal("hero-photo-url", hero.photo);
@@ -413,7 +423,13 @@
     c.introduction.photos.groomAlt = val("groom-photo-alt");
 
     const akad = buildSchedule(val("akad-date"), val("akad-time-start"), val("akad-time-end"));
-    if (akad) c.wedding.akad = akad;
+    if (akad) {
+      akad.venueName = val("akad-venue-name");
+      akad.venueCity = val("akad-venue-city");
+      akad.venueAddress = val("akad-venue-address");
+      akad.mapUrl = val("akad-venue-map");
+      c.wedding.akad = akad;
+    }
 
     const reception = buildSchedule(
       val("reception-date"),
@@ -421,17 +437,20 @@
       val("reception-time-end")
     );
     if (reception) {
+      reception.venueName = val("reception-venue-name");
+      reception.venueCity = val("reception-venue-city");
+      reception.venueAddress = val("reception-venue-address");
+      reception.mapUrl = val("reception-venue-map");
       c.wedding.reception = reception;
       c.wedding.isoDate = reception.isoDate;
       c.wedding.dateShort = reception.dateShort;
       c.wedding.dateDisplay = reception.dateDisplay;
       c.wedding.dateLong = reception.dateLong;
+      c.wedding.venueName = reception.venueName || (akad ? akad.venueName : "");
+      c.wedding.venueCity = reception.venueCity || (akad ? akad.venueCity : "");
+      c.wedding.venueAddress = reception.venueAddress || (akad ? akad.venueAddress : "");
+      c.wedding.mapUrl = reception.mapUrl || (akad ? akad.mapUrl : "");
     }
-
-    c.wedding.venueName = val("venue-name");
-    c.wedding.venueCity = val("venue-city");
-    c.wedding.venueAddress = val("venue-address");
-    c.wedding.mapUrl = val("venue-map");
     syncInfo(c);
 
     c.hero.photo = val("hero-photo-url");
@@ -479,27 +498,30 @@
     const wedding = c.wedding || {};
     const akad = wedding.akad || {};
     const reception = wedding.reception || {};
-    const locationValue = wedding.venueName || "";
-    const locationNote = wedding.venueAddress || wedding.venueCity || "";
+    const fallbackName = wedding.venueName || "";
+    const fallbackNote = wedding.venueAddress || wedding.venueCity || "";
+    const fallbackMap = wedding.mapUrl || "";
+
+    const applyVenue = function (item, schedule) {
+      if (!item) return;
+      item.value = pickDefined(schedule, "venueName", fallbackName);
+      item.note = schedule && (schedule.venueAddress !== undefined || schedule.venueCity !== undefined)
+        ? (schedule.venueAddress || schedule.venueCity || "")
+        : fallbackNote;
+      const map = pickDefined(schedule, "mapUrl", fallbackMap);
+      if (map) item.href = map;
+    };
 
     if (info[0]) {
       if (akad.dateShort) info[0].value = akad.dateShort;
       if (akad.timeLabel) info[0].note = akad.timeLabel;
     }
-    if (info[1]) {
-      info[1].value = locationValue;
-      info[1].note = locationNote;
-      if (wedding.mapUrl) info[1].href = wedding.mapUrl;
-    }
+    applyVenue(info[1], akad);
     if (info[2]) {
       if (reception.dateShort) info[2].value = reception.dateShort;
       if (reception.timeLabel) info[2].note = reception.timeLabel;
     }
-    if (info[3]) {
-      info[3].value = locationValue;
-      info[3].note = locationNote;
-      if (wedding.mapUrl) info[3].href = wedding.mapUrl;
-    }
+    applyVenue(info[3], reception);
     c.info = info;
   }
 

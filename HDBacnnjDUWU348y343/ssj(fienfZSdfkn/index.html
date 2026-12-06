@@ -150,7 +150,7 @@
         <section class="panel" data-panel="date" hidden>
           <div class="panel__intro">
             <h2>Tanggal &amp; Lokasi</h2>
-            <p>Atur tanggal dan jam akad serta resepsi secara terpisah. Hitung mundur di undangan mengikuti waktu resepsi, sedangkan kartu "Hal Penting" menampilkan jadwal akad dan resepsi masing-masing.</p>
+            <p>Atur tanggal, jam, dan lokasi akad serta resepsi secara terpisah. Hitung mundur di undangan mengikuti waktu resepsi, sedangkan kartu "Hal Penting" menampilkan jadwal dan lokasi akad serta resepsi masing-masing.</p>
           </div>
 
           <div class="grid grid--2">
@@ -192,22 +192,42 @@
             </article>
 
             <article class="card">
-              <h3 class="card__title">Lokasi</h3>
+              <h3 class="card__title">Lokasi Akad Nikah</h3>
               <label class="field">
                 <span>Nama tempat / venue</span>
-                <input type="text" id="venue-name" placeholder="Villa del Balbianello">
+                <input type="text" id="akad-venue-name" placeholder="Villa del Balbianello">
               </label>
               <label class="field">
                 <span>Kota / wilayah</span>
-                <input type="text" id="venue-city" placeholder="Danau Como, Italia">
+                <input type="text" id="akad-venue-city" placeholder="Danau Como, Italia">
               </label>
               <label class="field">
                 <span>Alamat lengkap</span>
-                <input type="text" id="venue-address" placeholder="Via ...">
+                <input type="text" id="akad-venue-address" placeholder="Via ...">
               </label>
               <label class="field">
                 <span>URL Google Maps</span>
-                <input type="text" id="venue-map" placeholder="https://www.google.com/maps/...">
+                <input type="text" id="akad-venue-map" placeholder="https://www.google.com/maps/...">
+              </label>
+            </article>
+
+            <article class="card">
+              <h3 class="card__title">Lokasi Resepsi</h3>
+              <label class="field">
+                <span>Nama tempat / venue</span>
+                <input type="text" id="reception-venue-name" placeholder="Villa del Balbianello">
+              </label>
+              <label class="field">
+                <span>Kota / wilayah</span>
+                <input type="text" id="reception-venue-city" placeholder="Danau Como, Italia">
+              </label>
+              <label class="field">
+                <span>Alamat lengkap</span>
+                <input type="text" id="reception-venue-address" placeholder="Via ...">
+              </label>
+              <label class="field">
+                <span>URL Google Maps</span>
+                <input type="text" id="reception-venue-map" placeholder="https://www.google.com/maps/...">
               </label>
             </article>
           </div>
